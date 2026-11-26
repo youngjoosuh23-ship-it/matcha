@@ -20,10 +20,11 @@ const PIN_H = 32, PIN_H_SELECTED = 38;  // 지도 위 아이콘 크기는 모두
 const placeIcon = (p: PlacePin) =>
   p.bolts > 0 ? MARKER.bolt : p.meetups > 0 ? MARKER.meetup : p.placeId.startsWith('custom_') ? MARKER.myLocation : MARKER.checkin;
 import MarksPanel from './MarksPanel';
+import MarkVisibilityPicker from './MarkVisibilityPicker';
 import CafeSearchBar from './CafeSearchBar';
 import ActivePlacesSheet, { type PickPlace } from './ActivePlacesSheet';
 import { handleFirestoreError, OperationType } from '../lib/error-handler';
-import { MapPin, X, Check, LocateFixed, CalendarDays, Ellipsis, Coffee, Landmark, PartyPopper, Drama, Toilet, Clock, Lock, Users, Info, Wallet, Link, BookOpen, Flame, MapPinned } from 'lucide-react';
+import { MapPin, X, LocateFixed, CalendarDays, Ellipsis, Coffee, Landmark, PartyPopper, Drama, Toilet, Clock, Lock, Users, Info, Wallet, Link, BookOpen, Flame, MapPinned } from 'lucide-react';
 import CafeDetails from './CafeDetails';
 import HotplPanel from './HotplPanel';
 import TourFestivalPanel from './TourFestivalPanel';
@@ -112,7 +113,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   const [selectedAttraction, setSelectedAttraction] = useState<Attraction | null>(null);
   const [markDrop, setMarkDrop] = useState<{
     location: { lat: number; lng: number };
-    name: string; memo: string; sharedWith: string[];
+    name: string; memo: string; share: boolean; sharedWith: string[];
   } | null>(null);
   const [savingMark, setSavingMark] = useState(false);
   const [qrCheckin, setQrCheckin] = useState<string | null>(null);  // 매장 QR(?checkin=placeId)로 들어온 장소
@@ -260,13 +261,13 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   }, [activeChats, profile]);
 
   const handleSaveMark = async () => {
-    if (!profile || !markDrop || savingMark) return;
+    if (!profile || !markDrop || savingMark || (markDrop.share && markDrop.sharedWith.length === 0)) return;
     setSavingMark(true);
     try {
       await createMark(
         profile.uid, profile.displayName, profile.photoURL,
         markDrop.name.trim() || t('마킹', 'Mark'), markDrop.location,
-        markDrop.memo, null, markDrop.sharedWith,
+        markDrop.memo, null, markDrop.share ? markDrop.sharedWith : [],
       );
       setMarkDrop(null);
       setLayers(v => ({ ...v, marks: true }));
@@ -465,7 +466,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
         onClick={(e) => {
           const latLng = (e as any).detail?.latLng;
           if (pickingMark && latLng) {
-            setMarkDrop({ location: latLng, name: '', memo: '', sharedWith: [] });
+            setMarkDrop({ location: latLng, name: '', memo: '', share: false, sharedWith: [] });
             setPickingMark(false);
             (e as any).stop?.();
             return;
@@ -826,7 +827,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
             pick={pickingMark ? { ...pickPlaces, onPick: (pl) => {
               setPickingMark(false);
               map?.panTo(pl.location);
-              setMarkDrop({ location: pl.location, name: pl.name, memo: '', sharedWith: [] });
+              setMarkDrop({ location: pl.location, name: pl.name, memo: '', share: false, sharedWith: [] });
             } } : null}
             floating={<>
               {showMore && (
@@ -1132,48 +1133,12 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
                 className="w-full rounded-2xl px-4 py-3 text-sm outline-none resize-none focus:ring-2 ring-zinc-900/10"
                 style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)' }}
               />
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wide">{t('공유', 'Share')}</p>
-                <div className="flex flex-wrap gap-2">
-                  {/* 나만 보기 버튼 */}
-                  <button
-                    onClick={() => setMarkDrop(d => d ? { ...d, sharedWith: [] } : null)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                    style={markDrop.sharedWith.length === 0
-                      ? { background: '#1a2418', color: '#fff' }
-                      : { background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)', color: '#71717a' }
-                    }
-                  >
-                    <Lock className="w-3 h-3" />{t('나만', 'Only me')}
-                  </button>
-                  {chatContacts.map(c => {
-                    const selected = markDrop.sharedWith.includes(c.uid);
-                    return (
-                      <button
-                        key={c.uid}
-                        onClick={() => setMarkDrop(d => d ? {
-                          ...d,
-                          sharedWith: selected
-                            ? d.sharedWith.filter(id => id !== c.uid)
-                            : [...d.sharedWith, c.uid],
-                        } : null)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                        style={selected
-                          ? { background: 'rgba(143,181,112,0.2)', border: '1.5px solid rgba(143,181,112,0.5)', color: '#2d5a1b' }
-                          : { background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)', color: '#71717a' }
-                        }
-                      >
-                        <img src={c.photo} className="w-4 h-4 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                        {c.name}
-                        {selected && <Check className="w-3 h-3" />}
-                      </button>
-                    );
-                  })}
-                  {chatContacts.length === 0 && (
-                    <p className="text-xs text-zinc-300 self-center">{t('채팅 상대가 생기면 공유할 수 있어요', "You'll be able to share once you have a chat contact")}</p>
-                  )}
-                </div>
-              </div>
+              <MarkVisibilityPicker
+                share={markDrop.share}
+                sharedWith={markDrop.sharedWith}
+                contacts={chatContacts}
+                onChange={(v) => setMarkDrop(d => d ? { ...d, ...v } : null)}
+              />
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={() => !savingMark && setMarkDrop(null)}
@@ -1184,7 +1149,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
                 </button>
                 <button
                   onClick={handleSaveMark}
-                  disabled={savingMark}
+                  disabled={savingMark || (markDrop.share && markDrop.sharedWith.length === 0)}
                   className="flex-[2] py-3.5 rounded-2xl text-sm font-bold text-white disabled:opacity-50 flex items-center justify-center gap-2"
                   style={{ background: '#1a2418', boxShadow: '0 8px 24px -8px rgba(0,0,0,0.3)' }}
                 >

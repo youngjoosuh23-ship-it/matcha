@@ -273,9 +273,23 @@ service cloud.firestore {
       function isSharedWithMe() {
         return isSignedIn() && request.auth.uid in resource.data.sharedWith;
       }
+      // 공개 범위 규칙: 'private'(나만 보기)는 sharedWith가 반드시 비어 있고, 'shared'는 1명 이상.
+      // 이 조건을 쓰기마다 강제하므로 '나만 보기' 마킹은 아래 read 규칙상 작성자만 읽을 수 있다.
+      // (read에 visibility 조건을 직접 넣으면 '공유받은 마킹' 쿼리가 규칙 검사를 통과하지 못함)
+      function validVisibility(d) {
+        return d.sharedWith is list
+          && d.sharedWith.size() <= 50
+          && !(request.auth.uid in d.sharedWith)
+          && ((d.visibility == 'private' && d.sharedWith.size() == 0)
+            || (d.visibility == 'shared' && d.sharedWith.size() > 0));
+      }
       allow read: if isCreator() || isSharedWithMe();
-      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
-      allow update: if isCreator();
+      allow create: if isSignedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && validVisibility(request.resource.data);
+      allow update: if isCreator()
+        && request.resource.data.creatorId == resource.data.creatorId
+        && validVisibility(request.resource.data);
       allow delete: if isCreator();
     }
 

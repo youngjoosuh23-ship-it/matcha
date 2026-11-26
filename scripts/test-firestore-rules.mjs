@@ -1,4 +1,4 @@
-// firestore.rules 검증 (meetups, placeStats). 실행:
+// firestore.rules 검증 (meetups, placeStats, marks). 실행:
 //   firebase emulators:exec --only firestore --project demo-matcha "node scripts/test-firestore-rules.mjs"
 import { initializeApp } from 'firebase/app';
 import {
@@ -149,6 +149,33 @@ await deny('lastEventId 없는 기존 문서에 이벤트 없이 +1', setDoc(doc
 await deny('비로그인 placeStats 읽기', getDoc(doc(anon, 'placeStats', 'P1')));
 await deny('비로그인 placeStats 쓰기', setDoc(doc(anon, 'placeStats', 'P2'), { placeId: 'P2', totalEvents: 1 }));
 await deny('placeName 저장', updateDoc(doc(alice, 'placeStats', 'P1'), { placeName: 'x' }));
+
+// ── marks: 공개 범위 ──
+const mark = (over = {}) => ({
+  creatorId: 'alice', creatorName: 'A', creatorPhoto: '', placeName: '카페',
+  location: { lat: 37.5, lng: 127 }, memo: '', visibility: 'private', sharedWith: [], createdAt: serverTimestamp(), ...over,
+});
+await allow('나만 보기 마킹 생성', setDoc(doc(alice, 'marks', 'k1'), mark()));
+await allow('작성자는 나만 보기 마킹 읽기', getDoc(doc(alice, 'marks', 'k1')));
+await deny('다른 사람은 나만 보기 마킹 못 읽음', getDoc(doc(bob, 'marks', 'k1')));
+await deny('비로그인은 마킹 못 읽음', getDoc(doc(anon, 'marks', 'k1')));
+await deny('나만 보기인데 sharedWith에 사람 넣기', setDoc(doc(alice, 'marks', 'k2'), mark({ sharedWith: ['bob'] })));
+await deny('공유인데 sharedWith 비우기', setDoc(doc(alice, 'marks', 'k3'), mark({ visibility: 'shared' })));
+await deny('visibility 없이 생성', setDoc(doc(alice, 'marks', 'k4'), (({ visibility, ...m }) => m)(mark())));
+await deny('이상한 visibility 값', setDoc(doc(alice, 'marks', 'k5'), mark({ visibility: 'public' })));
+await deny('자기 자신을 sharedWith에', setDoc(doc(alice, 'marks', 'k6'), mark({ visibility: 'shared', sharedWith: ['alice'] })));
+await deny('남의 이름으로 마킹 생성', setDoc(doc(bob, 'marks', 'k7'), mark()));
+await allow('공유 마킹 생성', setDoc(doc(alice, 'marks', 's1'), mark({ visibility: 'shared', sharedWith: ['bob'] })));
+await allow('공유받은 사람은 읽기', getDoc(doc(bob, 'marks', 's1')));
+await deny('공유받지 않은 사람은 못 읽음', getDoc(doc(carol, 'marks', 's1')));
+await deny('나만 보기로 바꾸면서 sharedWith 유지', updateDoc(doc(alice, 'marks', 's1'), { visibility: 'private' }));
+await allow('나만 보기로 바꾸며 sharedWith 비우기', updateDoc(doc(alice, 'marks', 's1'), { visibility: 'private', sharedWith: [] }));
+await deny('나만 보기로 바뀐 뒤 예전 공유 대상은 못 읽음', getDoc(doc(bob, 'marks', 's1')));
+await deny('공유받은 사람이 마킹 수정', setDoc(doc(alice, 'marks', 's2'), mark({ visibility: 'shared', sharedWith: ['bob'] }))
+  .then(() => updateDoc(doc(bob, 'marks', 's2'), { memo: 'x' })));
+await deny('작성자 바꾸기', updateDoc(doc(alice, 'marks', 's2'), { creatorId: 'bob' }));
+await deny('공유받은 사람이 삭제', deleteDoc(doc(bob, 'marks', 's2')));
+await allow('작성자 삭제', deleteDoc(doc(alice, 'marks', 's2')));
 
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);

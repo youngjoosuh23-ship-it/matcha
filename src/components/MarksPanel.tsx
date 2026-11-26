@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { X, MapPin, Clock, Lock, Users, Trash2, Plus, Check, ArrowLeft } from 'lucide-react';
+import { X, MapPin, Clock, Lock, Users, Trash2, Plus, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Sheet from './Sheet';
 import { deleteMark, createMark } from '../lib/firebase';
 import type { Mark, UserProfile } from '../types';
 import { cardBg, inputStyle } from '../design/tokens';
 import { cn } from '../lib/utils';
+import MarkVisibilityPicker from './MarkVisibilityPicker';
 import { useLanguage } from '../lib/i18n';
 
 interface MarksPanelProps {
@@ -29,6 +30,7 @@ export default function MarksPanel({
   // Create form state
   const [memo, setMemo] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
+  const [share, setShare] = useState(false);  // 기본: 나만 보기
   const [sharedWith, setSharedWith] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -40,19 +42,17 @@ export default function MarksPanel({
     return date.toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
-  const toggleShare = (uid: string) =>
-    setSharedWith(prev => prev.includes(uid) ? prev.filter(id => id !== uid) : [...prev, uid]);
-
-  const resetCreateForm = () => { setMemo(''); setScheduledAt(''); setSharedWith([]); };
+  const resetCreateForm = () => { setMemo(''); setScheduledAt(''); setShare(false); setSharedWith([]); };
+  const shareIncomplete = share && sharedWith.length === 0;
 
   const handleCreate = async () => {
-    if (saving || !userLocation) return;
+    if (saving || !userLocation || shareIncomplete) return;
     setSaving(true);
     try {
       await createMark(
         profile.uid, profile.displayName, profile.photoURL,
         t('현재 위치', 'Current location'), userLocation,
-        memo, scheduledAt ? new Date(scheduledAt) : null, sharedWith,
+        memo, scheduledAt ? new Date(scheduledAt) : null, share ? sharedWith : [],
       );
       resetCreateForm();
       onCreated?.();
@@ -252,56 +252,19 @@ export default function MarksPanel({
                   />
                 </div>
 
-                {/* Share */}
-                <div className="space-y-2">
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-500 uppercase tracking-wide">
-                    <Users className="w-3.5 h-3.5" />
-                    {t('공유 대상', 'Share with')}
-                  </label>
-                  <div
-                    className="flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold cursor-pointer transition-all"
-                    style={sharedWith.length === 0
-                      ? { background: '#1a2418', color: '#fff' }
-                      : { background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)', color: '#71717a' }
-                    }
-                    onClick={() => setSharedWith([])}
-                  >
-                    <Lock className="w-3.5 h-3.5 shrink-0" />
-                    {t('나만 보기', 'Only me')}
-                  </div>
-                  {chatContacts.length > 0 && chatContacts.map(contact => {
-                    const selected = sharedWith.includes(contact.uid);
-                    return (
-                      <button
-                        key={contact.uid}
-                        onClick={() => toggleShare(contact.uid)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-all text-left"
-                        style={selected
-                          ? { background: 'rgba(143,181,112,0.18)', border: '1.5px solid rgba(143,181,112,0.5)' }
-                          : { background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)' }
-                        }
-                      >
-                        <img src={contact.photo} className="w-8 h-8 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                        <span className="text-sm font-bold text-zinc-800 flex-1">{contact.name}</span>
-                        {selected && (
-                          <div className="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style={{ background: '#8fb570' }}>
-                            <Check className="w-3 h-3 text-white" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                  {chatContacts.length === 0 && (
-                    <p className="text-xs text-zinc-400 px-1">{t('채팅 상대가 없으면 나만 볼 수 있어요.', "With no chat contacts, only you can see it.")}</p>
-                  )}
-                </div>
+                <MarkVisibilityPicker
+                  share={share}
+                  sharedWith={sharedWith}
+                  contacts={chatContacts}
+                  onChange={(v) => { setShare(v.share); setSharedWith(v.sharedWith); }}
+                />
               </div>
 
               {/* Save button */}
               <div className="px-6 pb-8 pt-2 shrink-0">
                 <button
                   onClick={handleCreate}
-                  disabled={saving || !userLocation}
+                  disabled={saving || !userLocation || shareIncomplete}
                   className="w-full py-4 rounded-2xl text-white font-bold text-sm transition-all active:scale-95 disabled:opacity-50"
                   style={{ background: '#1a2418', boxShadow: '0 8px 24px -8px rgba(0,0,0,0.3)' }}
                 >
