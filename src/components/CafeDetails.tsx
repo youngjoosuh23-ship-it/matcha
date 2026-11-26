@@ -689,7 +689,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
               <button
                 onClick={handleCheckIn}
                 disabled={checkingIn}
-                className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 text-sm"
+                className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-3 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 text-sm"
                 style={isCheckedIn
                   ? { background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.2)', color: '#dc2626' }
                   : { background: 'rgba(255,255,255,0.9)', border: '1px solid rgba(0,0,0,0.1)', color: '#1a2418' }
@@ -704,7 +704,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
               {canOpenBolt && (
                 <button
                   onClick={openBolt}
-                  className="flex-1 py-2 rounded-2xl font-bold text-sm transition-all active:scale-95"
+                  className="flex-1 min-w-0 py-2 rounded-2xl font-bold text-sm transition-all active:scale-95"
                   style={isCheckedIn
                     ? { background: '#f4d35e', color: '#1a2418' }
                     : { background: 'rgba(244,211,94,0.25)', color: '#7a5a00', border: '1px solid rgba(202,160,30,0.3)' }}
@@ -717,10 +717,10 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                 <button
                   onClick={() => setShowCreateMeetup(true)}
                   disabled={!placeLocation}
-                  className="flex-1 py-2 rounded-2xl font-bold text-sm text-white transition-all active:scale-95 disabled:opacity-40"
+                  className="flex-1 min-w-0 py-2 rounded-2xl font-bold text-sm text-white transition-all active:scale-95 disabled:opacity-40"
                   style={{ background: '#1a2418', boxShadow: '0 8px 24px -8px rgba(0,0,0,0.3)' }}
                 >
-                  <span className="flex items-center justify-center gap-1"><CalendarDays className="w-4 h-4" />{t('모임 만들기', 'Create meetup')}</span>
+                  <span className="flex items-center justify-center gap-1"><CalendarDays className="w-4 h-4" />{t('모임 만들기', 'Meetup')}</span>
                   <span className="block text-[10px] font-medium opacity-70">{t('날짜 지정', 'Scheduled')}</span>
                 </button>
               )}

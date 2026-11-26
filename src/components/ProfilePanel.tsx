@@ -300,10 +300,10 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
                 <label className="text-xs font-bold text-zinc-400">{t('말차 성향', 'Matcha style')}</label>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { value: 'quiet', label: t('조용히 각자 작업해요', 'Working quietly, solo') },
-                    { value: 'light', label: t('30분 가볍게 얘기해요', 'A quick 30-min chat') },
-                    { value: 'business', label: t('비즈니스 미팅 찾아요', 'Looking for business meetups') },
-                    { value: 'language', label: t('언어 교환해요', 'Language exchange') },
+                    { value: 'quiet', label: t('조용히 각자 작업해요', 'Quiet solo work') },
+                    { value: 'light', label: t('30분 가볍게 얘기해요', '30-min chat') },
+                    { value: 'business', label: t('비즈니스 미팅 찾아요', 'Business chat') },
+                    { value: 'language', label: t('언어 교환해요', 'Language swap') },
                   ] as { value: ChatStyle; label: string }[]).map(({ value, label }) => { const StyleIcon = CHAT_STYLE_ICON[value]; return (
                     <button
                       key={value}

@@ -152,7 +152,7 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                             onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.30)')}
                             onMouseLeave={e => (e.currentTarget.style.background = '')}
                           >
-                            <button onClick={() => onOpenChat(chat)} className="flex-1 flex items-center gap-3 px-5 py-3.5 text-left">
+                            <button onClick={() => onOpenChat(chat)} className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3.5 text-left">
                               <div className="relative shrink-0">
                                 {otherPhoto
                                   ? <img src={otherPhoto} alt={otherName} className="w-12 h-12 rounded-full object-cover" referrerPolicy="no-referrer" />
@@ -204,7 +204,7 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                           onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.30)')}
                           onMouseLeave={e => (e.currentTarget.style.background = '')}
                         >
-                          <button onClick={() => onOpenRoom(room)} className="flex-1 flex items-center gap-3 px-5 py-3.5 text-left">
+                          <button onClick={() => onOpenRoom(room)} className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3.5 text-left">
                             <div className="relative shrink-0">
                               {room.creatorPhoto
                                 ? <img src={room.creatorPhoto} alt={room.creatorName} className="w-12 h-12 rounded-full object-cover" referrerPolicy="no-referrer" />

@@ -105,10 +105,10 @@ export default function CreateMeetupModal({ myProfile, placeId, placeName: initi
               <button
                 key={c.id}
                 onClick={() => setCategory(c.id)}
-                className="py-2.5 rounded-2xl text-xs font-bold transition-all border flex items-center justify-center gap-1"
+                className="min-w-0 px-1.5 py-2.5 rounded-2xl text-xs font-bold transition-all border flex items-center justify-center gap-1"
                 style={chipStyle(category === c.id)}
               >
-                <c.icon className="w-3.5 h-3.5 shrink-0" />{lang === 'ko' ? c.ko : c.en}
+                <c.icon className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{lang === 'ko' ? c.ko : c.en}</span>
               </button>
             ))}
           </div>

@@ -150,8 +150,8 @@ export const MEETUP_CATEGORIES = [
   { id: 'reading', icon: BookOpen, ko: '독서', en: 'Reading' },
   { id: 'study', icon: PenLine, ko: '스터디', en: 'Study' },
   { id: 'sports', icon: Dumbbell, ko: '운동', en: 'Sports' },
-  { id: 'boardgame', icon: Dices, ko: '보드게임', en: 'Board games' },
-  { id: 'language', icon: Languages, ko: '언어교환', en: 'Language exchange' },
+  { id: 'boardgame', icon: Dices, ko: '보드게임', en: 'Games' },
+  { id: 'language', icon: Languages, ko: '언어교환', en: 'Language' },
   { id: 'etc', icon: Coffee, ko: '기타', en: 'Other' },
 ] as const;
 export type MeetupCategory = typeof MEETUP_CATEGORIES[number]['id'];
