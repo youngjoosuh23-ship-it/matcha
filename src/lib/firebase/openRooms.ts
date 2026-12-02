@@ -69,6 +69,8 @@ export const subscribeToOpenRoomsForUser = (
   );
 };
 
+const OPEN_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000; // 규칙: ≤ 24시간 5분
+
 export const sendOpenMessage = async (
   roomId: string,
   senderId: string,
@@ -84,6 +86,7 @@ export const sendOpenMessage = async (
     text,
     ...(imageUrl ? { imageUrl } : {}),
     createdAt: Timestamp.now(),
+    expiresAt: Timestamp.fromMillis(Date.now() + OPEN_MESSAGE_TTL_MS), // TTL 삭제
   });
   await updateDoc(doc(db, 'openRooms', roomId), {
     lastMessage: imageUrl ? '사진' : text,

@@ -54,7 +54,7 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
     setCardState('sending');
     try {
       await sendCard(chat, myProfile);
-      await sendMessage(chat.id, myProfile.uid, t('📇 명함을 보냈어요. 프로필 → 명함함에서 볼 수 있어요.', '📇 Sent you my card. See Profile → Cards.'));
+      await sendMessage(chat, myProfile.uid, t('📇 명함을 보냈어요. 프로필 → 명함함에서 볼 수 있어요.', '📇 Sent you my card. See Profile → Cards.'));
       setCardState('sent');
     } catch (e) {
       console.error('sendCard:', e);
@@ -98,9 +98,9 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
         setUploading(true);
         const imageUrl = await uploadChatImage(chat.id, preview.file);
         setUploading(false);
-        await sendMessage(chat.id, myProfile.uid, msg || '', imageUrl);
+        await sendMessage(chat, myProfile.uid, msg || '', imageUrl);
       } else {
-        await sendMessage(chat.id, myProfile.uid, msg);
+        await sendMessage(chat, myProfile.uid, msg);
       }
     } catch (e: any) {
       console.error('send error:', e);

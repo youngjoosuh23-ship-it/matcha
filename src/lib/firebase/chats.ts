@@ -8,14 +8,16 @@ export const fetchChatById = async (chatId: string): Promise<Chat | null> => {
   return { id: snap.id, ...snap.data() } as Chat;
 };
 
-export const sendMessage = async (chatId: string, senderId: string, text: string, imageUrl?: string) => {
-  await addDoc(collection(db, 'chats', chatId, 'messages'), {
+// 메시지는 채팅방과 같은 시각에 TTL로 삭제된다 (규칙이 expiresAt == 채팅방 expiresAt 강제)
+export const sendMessage = async (chat: Chat, senderId: string, text: string, imageUrl?: string) => {
+  await addDoc(collection(db, 'chats', chat.id, 'messages'), {
     senderId,
     text,
     ...(imageUrl ? { imageUrl } : {}),
     createdAt: Timestamp.now(),
+    expiresAt: chat.expiresAt,
   });
-  await updateDoc(doc(db, 'chats', chatId), {
+  await updateDoc(doc(db, 'chats', chat.id), {
     lastMessage: imageUrl ? '사진' : text,
     lastMessageAt: Timestamp.now(),
   });

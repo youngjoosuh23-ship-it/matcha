@@ -120,8 +120,10 @@ service cloud.firestore {
         allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
         allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
-          && request.resource.data.keys().hasOnly(['senderId', 'text', 'imageUrl', 'createdAt'])
-          && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'imageUrl', 'createdAt', 'expiresAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          // 채팅방과 함께 TTL 삭제 (영구 메시지 차단)
+          && request.resource.data.expiresAt == get(/databases/$(database)/documents/chats/$(chatId)).data.expiresAt;
         allow update, delete: if false;
       }
     }
@@ -209,7 +211,12 @@ service cloud.firestore {
         allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/openRooms/$(roomId)).data.members;
         allow create: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/openRooms/$(roomId)).data.members
-          && request.resource.data.senderId == request.auth.uid;
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'senderPhoto', 'text', 'imageUrl', 'createdAt', 'expiresAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          // 24시간 TTL 삭제 (영구 메시지 차단)
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt <= request.time + duration.value(1445, 'm');
         allow update, delete: if false;
       }
     }

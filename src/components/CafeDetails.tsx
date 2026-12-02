@@ -307,31 +307,35 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
         <div className="shrink-0 px-6 pt-5 pb-4 space-y-4" style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
           <div className="w-10 h-1 rounded-full mx-auto" style={{ background: 'rgba(0,0,0,0.12)' }} />
 
-          <button
-            onClick={onClose}
-            className="absolute top-6 right-6 w-10 h-10 rounded-full flex items-center justify-center text-zinc-600 hover:text-zinc-900 transition-colors"
-            style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)' }}
-          >
-            <X className="w-5 h-5" />
-          </button>
-          {canHostMeetup && (
+          {/* 오른쪽 위 버튼 묶음. 제목 오른쪽 여백(pr-12/pr-24)이 버튼 개수에 맞춰 비워 둠 */}
+          <div className="absolute top-6 right-6 flex gap-2">
+            {canHostMeetup && (
+              <button
+                onClick={async () => {
+                  const QR = await import('qrcode');
+                  setQrUrl(await QR.toDataURL(`${location.origin}/?checkin=${encodeURIComponent(placeId)}`, { width: 600, margin: 2 }));
+                }}
+                aria-label={t('매장 QR', 'Store QR')}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-zinc-600 hover:text-zinc-900 transition-colors"
+                style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)' }}
+              >
+                <QrCode className="w-5 h-5" />
+              </button>
+            )}
             <button
-              onClick={async () => {
-                const QR = await import('qrcode');
-                setQrUrl(await QR.toDataURL(`${location.origin}/?checkin=${encodeURIComponent(placeId)}`, { width: 600, margin: 2 }));
-              }}
-              aria-label={t('매장 QR', 'Store QR')}
-              className="absolute top-6 right-[4.5rem] w-10 h-10 rounded-full flex items-center justify-center text-zinc-600 hover:text-zinc-900 transition-colors"
+              onClick={onClose}
+              aria-label={t('닫기', 'Close')}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-zinc-600 hover:text-zinc-900 transition-colors"
               style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.08)' }}
             >
-              <QrCode className="w-5 h-5" />
+              <X className="w-5 h-5" />
             </button>
-          )}
+          </div>
 
           {loading ? (
             <div className="h-7 w-40 rounded-xl animate-pulse" style={{ background: 'rgba(0,0,0,0.06)' }} />
           ) : (
-            <div className="pr-12">
+            <div className={canHostMeetup ? 'pr-24' : 'pr-12'}>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-2xl font-bold text-zinc-800 leading-tight">{displayName}</h2>
                 {isTourPlace && (
