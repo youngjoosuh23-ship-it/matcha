@@ -1,5 +1,6 @@
 import { Landmark, Binoculars, Palette, Frame, FerrisWheel, Castle, Flower2, PawPrint, Fish, Store, Star, type LucideIcon } from 'lucide-react';
 import { authFetch } from './authFetch';
+import { httpUrl } from './identity';
 
 const OVERPASS_FALLBACKS = [
   'https://overpass-api.de/api/interpreter',
@@ -89,7 +90,7 @@ function parseElement(
     name: tags.name || tags['name:ko'] || tags['name:en'] || undefined,
     tagType,
     category,
-    website: tags.website || tags.url || undefined,
+    website: httpUrl(tags.website || tags.url),  // OSM은 누구나 고칠 수 있는 데이터
     wikipedia: tags.wikipedia || tags['wikipedia:ko'] || undefined,
     openingHours: tags.opening_hours || undefined,
   };

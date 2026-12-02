@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { Map, useMap, useMapsLibrary, AdvancedMarker } from '@vis.gl/react-google-maps';
 import { Timestamp } from 'firebase/firestore';
-import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, markTime, subscribeToUpcomingMeetups, subscribeToPresencePins, checkIn } from '../lib/firebase';
+import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, markTime, subscribeToUpcomingMeetups, subscribeToPresencePins, checkIn, checkinProfile } from '../lib/firebase';
 import { PresencePin, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
 import { filterMeetups, distKm, DEFAULT_MEETUP_FILTER, type MeetupFilter, type MeetupPeriod } from '../lib/meetupFilter';
 import { buildPlacePins, clusterPins, CAFE_TYPES, type PlacePin } from '../lib/placePins';
@@ -39,7 +39,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import Sheet from './Sheet';
 import { useLanguage } from '../lib/i18n';
 import { formatMeetupTime } from '../lib/utils';
-import { publicName, publicPhoto } from '../lib/identity';
 
 // 내 마킹을 만든 순서대로 점선으로 잇는다 (2개 이상일 때)
 function MarkRoute({ path }: { path: { lat: number; lng: number }[] }) {
@@ -260,12 +259,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
           location,
           checkInAt: Timestamp.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000)),
-          userName: publicName(profile),
-          userPhoto: publicPhoto(profile),
-          userStyle: profile.chatStyle,
-          userTags: profile.professionalTags,
-          userField: profile.field ?? '',
-          userLookingFor: profile.lookingFor ?? '',
+          ...checkinProfile(profile),
           isCustomLocation: true,
         });
         if (map) { map.panTo(location); map.setZoom(16); }

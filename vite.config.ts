@@ -40,6 +40,8 @@ export default defineConfig(({mode}) => {
     define: {
       // 콘솔에서 지도 스타일을 연결한 지도 ID (POI 숨김, 무채색). 없으면 MainMap의 기본값
       'process.env.GOOGLE_MAP_ID': JSON.stringify(env.GOOGLE_MAP_ID || ''),
+      // reCAPTCHA Enterprise 사이트 키 (공개 값). 비우면 App Check 꺼짐
+      'process.env.RECAPTCHA_SITE_KEY': JSON.stringify(env.RECAPTCHA_SITE_KEY || ''),
       'process.env.GOOGLE_MAPS_PLATFORM_KEY': JSON.stringify(env.GOOGLE_MAPS_PLATFORM_KEY || env.VITE_GOOGLE_MAPS_PLATFORM_KEY || ''),
     },
     resolve: {

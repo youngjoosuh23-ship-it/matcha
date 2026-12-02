@@ -36,14 +36,17 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.overpassProxy = exports.fstvlApiProxy = exports.cultureApiProxy = exports.tourApiProxy = exports.ALLOWED_PATHS = void 0;
+exports.overpassProxy = exports.cultureApiProxy = exports.tourApiProxy = exports.ALLOWED_PATHS = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const params_1 = require("firebase-functions/params");
 const admin = __importStar(require("firebase-admin"));
 const auth_1 = require("firebase-admin/auth");
+const app_check_1 = require("firebase-admin/app-check");
 const node_fetch_1 = __importDefault(require("node-fetch"));
 admin.initializeApp();
 const TOUR_API_KEY = (0, params_1.defineSecret)('TOUR_API_KEY');
+// false = 모니터링 (없거나 틀린 App Check 토큰은 로그만), true = 거절. 콘솔 지표 확인 후 functions/.env에서 켠다
+const ENFORCE_APP_CHECK = (0, params_1.defineBoolean)('ENFORCE_APP_CHECK', { default: false });
 async function verifyAuth(req, res) {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
@@ -52,12 +55,21 @@ async function verifyAuth(req, res) {
     }
     try {
         await (0, auth_1.getAuth)().verifyIdToken(authHeader.slice(7));
-        return true;
     }
     catch {
         res.status(401).json({ error: 'Unauthorized' });
         return false;
     }
+    const appCheckToken = req.header('X-Firebase-AppCheck');
+    const appCheckOk = !!appCheckToken && await (0, app_check_1.getAppCheck)().verifyToken(appCheckToken).then(() => true, () => false);
+    if (!appCheckOk) {
+        console.warn(`App Check ${appCheckToken ? 'invalid' : 'missing'}: ${req.path}`);
+        if (ENFORCE_APP_CHECK.value()) {
+            res.status(401).json({ error: 'Unauthorized' });
+            return false;
+        }
+    }
+    return true;
 }
 function injectApiKey(url, key) {
     const u = new URL(url, 'https://placeholder.invalid');
@@ -77,7 +89,6 @@ const proxyOptions = {
 exports.ALLOWED_PATHS = {
     tourapi: /^\/B551011\/KorService2\/(locationBasedList2|detailIntro2|detailCommon2)$/,
     cultureapi: /^\/B553457\/cultureinfo\/period2$/,
-    fstvlapi: /^\/openapi\/tn_pubr_public_cltur_fstvl_api$/,
 };
 function dataGoKrProxy(prefix, host) {
     return (0, https_1.onRequest)({ ...proxyOptions, secrets: [TOUR_API_KEY] }, async (req, res) => {
@@ -106,7 +117,6 @@ function dataGoKrProxy(prefix, host) {
 }
 exports.tourApiProxy = dataGoKrProxy('tourapi', 'apis.data.go.kr');
 exports.cultureApiProxy = dataGoKrProxy('cultureapi', 'apis.data.go.kr');
-exports.fstvlApiProxy = dataGoKrProxy('fstvlapi', 'api.data.go.kr');
 exports.overpassProxy = (0, https_1.onRequest)(proxyOptions, async (req, res) => {
     if (!await verifyAuth(req, res))
         return;

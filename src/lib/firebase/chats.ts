@@ -1,4 +1,4 @@
-import { collection, addDoc, doc, updateDoc, getDoc, onSnapshot, query, where, orderBy, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, updateDoc, getDoc, onSnapshot, query, where, orderBy, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
 import type { Chat, Message } from '../../types';
 
@@ -53,9 +53,10 @@ export const subscribeToMessages = (
   }, (err) => console.error('subscribeToMessages:', err));
 };
 
-// 커피챗이 끝난 뒤 한 번: 다시 만나고 싶어요 / 신고. 창업자가 콘솔에서 검토 (isReview=false라 당사자만 읽음)
+// 커피챗이 끝난 뒤 한 번: 다시 만나고 싶어요 / 신고. 창업자가 콘솔에서 검토 (당사자만 읽음)
+// ID = chatId_내uid → 채팅방당 한 번 (규칙이 강제)
 export const sendChatFeedback = (chat: Chat, fromUserId: string, kind: 'recommend' | 'report', note = '') =>
-  addDoc(collection(db, 'feedback'), {
+  setDoc(doc(db, 'feedback', `${chat.id}_${fromUserId}`), {
     fromUserId,
     toUserId: chat.participants.find(p => p !== fromUserId) ?? '',
     chatId: chat.id,

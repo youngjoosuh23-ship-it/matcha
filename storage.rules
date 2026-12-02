@@ -1,21 +1,18 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /chats/{chatId}/{allPaths=**} {
-      allow read: if request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants;
-      allow write: if request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants
+    // 채팅 사진: chats|openRooms/{방ID}/{올린uid}/{파일}
+    // Storage 규칙은 이름 있는 Firestore DB를 읽지 못해 참가자 확인을 못 한다 (default DB만 지원).
+    // 그래서 본인 폴더에만 이미지를 올리고, 본인만 SDK로 읽는다(getDownloadURL).
+    // 상대는 메시지에 담긴 토큰 URL로 본다. 수명 주기 규칙이 1일 뒤 삭제.
+    // ponytail: 남이 아무 방 ID로 올리는 저장 남용은 10MB·1일 삭제로 상한. 막으려면 업로드를 Cloud Function으로.
+    match /{kind}/{roomId}/{uid}/{file} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && resource == null // 보낸 사진을 나중에 바꿔치기 금지
+        && kind in ['chats', 'openRooms']
         && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-    }
-    match /openRooms/{roomId}/{allPaths=**} {
-      allow read: if request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/openRooms/$(roomId)).data.members;
-      allow write: if request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/openRooms/$(roomId)).data.members
-        && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif|heic|heif)');
     }
     match /profiles/{uid}/{allPaths=**} {
       allow read: if request.auth != null;

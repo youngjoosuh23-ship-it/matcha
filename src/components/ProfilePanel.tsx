@@ -2,12 +2,12 @@ import { useState, useRef } from 'react';
 import { UserProfile, ChatStyle, CHAT_STYLE_ICON } from '../types';
 import { X, Camera, Plus, Trash2, Save, Languages, Briefcase, LogOut, User, Info, Bell } from 'lucide-react';
 import { doc, updateDoc, getDoc, deleteDoc, collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
-import { db, auth, leaveOpenRoom, checkOut } from '../lib/firebase';
+import { db, auth, leaveOpenRoom, checkOut, checkinProfile, syncMyRoomProfile } from '../lib/firebase';
 import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg, inputStyle } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
-import { publicName, publicPhoto, linkedinUrl } from '../lib/identity';
+import { linkedinUrl, publicName, publicPhoto } from '../lib/identity';
 import CardsTab from './CardsTab';
 import HostedTab from './HostedTab';
 import MarksTab from './MarksTab';
@@ -134,15 +134,11 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
       const checkinSnap = await getDoc(checkinRef);
       if (checkinSnap.exists()) {
         await updateDoc(checkinRef, {
-          userName: publicName(edited),
-          userPhoto: publicPhoto(edited),
-          userStyle: edited.chatStyle,
-          userTags: edited.professionalTags,
-          userField: edited.field ?? '',
-          userBio: edited.bio ?? '',
-          userLookingFor: edited.lookingFor ?? '',
+          ...checkinProfile(edited),
         }).catch((e) => console.error('checkin sync:', e)); // 만료·예전 형식 체크인이어도 프로필 저장은 계속
       }
+      await syncMyRoomProfile(profile.uid, publicName(edited), publicPhoto(edited))
+        .catch((e) => console.error('open room sync:', e));
 
       onUpdate(edited);
       onClose();

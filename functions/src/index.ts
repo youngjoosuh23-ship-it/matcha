@@ -1,12 +1,15 @@
 import { onRequest } from 'firebase-functions/v2/https';
-import { defineSecret } from 'firebase-functions/params';
+import { defineSecret, defineBoolean } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
+import { getAppCheck } from 'firebase-admin/app-check';
 import fetch from 'node-fetch';
 
 admin.initializeApp();
 
 const TOUR_API_KEY = defineSecret('TOUR_API_KEY');
+// false = 모니터링 (없거나 틀린 App Check 토큰은 로그만), true = 거절. 콘솔 지표 확인 후 functions/.env에서 켠다
+const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', { default: false });
 
 async function verifyAuth(req: any, res: any): Promise<boolean> {
   const authHeader = req.headers.authorization as string | undefined;
@@ -16,11 +19,20 @@ async function verifyAuth(req: any, res: any): Promise<boolean> {
   }
   try {
     await getAuth().verifyIdToken(authHeader.slice(7));
-    return true;
   } catch {
     res.status(401).json({ error: 'Unauthorized' });
     return false;
   }
+  const appCheckToken = req.header('X-Firebase-AppCheck');
+  const appCheckOk = !!appCheckToken && await getAppCheck().verifyToken(appCheckToken).then(() => true, () => false);
+  if (!appCheckOk) {
+    console.warn(`App Check ${appCheckToken ? 'invalid' : 'missing'}: ${req.path}`);
+    if (ENFORCE_APP_CHECK.value()) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return false;
+    }
+  }
+  return true;
 }
 
 function injectApiKey(url: string, key: string): string {

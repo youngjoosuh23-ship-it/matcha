@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Timestamp } from 'firebase/firestore';
-import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace, subscribeToMyCheckin, subscribeToPlaceCheckins, subscribeToPresencePins, checkIn, checkOut } from '../lib/firebase';
+import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace, subscribeToMyCheckin, subscribeToPlaceCheckins, subscribeToPresencePins, checkIn, checkinProfile, checkOut } from '../lib/firebase';
 import { CheckIn, PresencePin, UserProfile, ChatRequest, Chat, OpenRoom, Event, TourDetail, Meetup, MEETUP_CATEGORIES, CHAT_STYLE_ICON } from '../types';
 import { fetchTourDetail } from '../lib/tourapi';
 import { Leaf, X, MapPin, Check, Send, ChevronUp, Phone, Users, Clock, Zap, CalendarDays, QrCode } from 'lucide-react';
@@ -204,13 +204,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
           location,
           checkInAt: Timestamp.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000)),
-          userName: publicName(profile),
-          userPhoto: publicPhoto(profile),
-          userStyle: profile.chatStyle,
-          userTags: profile.professionalTags,
-          userField: profile.field ?? '',
-          userBio: profile.bio ?? '',
-          userLookingFor: profile.lookingFor ?? '',
+          ...checkinProfile(profile),
           isCustomLocation,
         });
       }
@@ -223,6 +217,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
 
   const handleCreateRoom = async () => {
     if (!profile || creatingRoom) return;
+    if (!isCheckedIn) { flashHint(t('이 장소에 체크인해야 오픈채팅방을 만들 수 있어요', 'Check in here to create an open chat')); return; }
     setCreatingRoom(true);
     try {
       const pName = displayName || place?.formattedAddress?.split(',')[0] || t('이름 없는 장소', 'Unnamed place');
@@ -252,6 +247,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   const handleEnterRoom = async (room: OpenRoom) => {
     if (!profile) return;
     if (!(room.members ?? []).includes(profile.uid)) {
+      if (!isCheckedIn) { flashHint(t('이 장소에 체크인해야 오픈채팅에 참여할 수 있어요', 'Check in here to join this open chat')); return; }
       setJoiningRoomId(room.id);
       try {
         await joinOpenRoom(room.id, profile.uid, publicName(profile), publicPhoto(profile));
@@ -673,18 +669,20 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                 const members = room.members ?? [];
                 const isMember = members.includes(profile.uid);
                 const isJoining = joiningRoomId === room.id;
+                const creatorName = room.memberNames?.[room.creatorId] ?? room.creatorName;
+                const creatorPhoto = room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto;
                 return (
                   <button key={room.id} onClick={() => handleEnterRoom(room)} disabled={isJoining}
                     className="w-full flex items-center gap-3 p-3.5 rounded-2xl border border-white/60 transition-colors disabled:opacity-50 text-left"
                     style={cardBg}
                   >
-                    {room.creatorPhoto
-                      ? <img src={room.creatorPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white" referrerPolicy="no-referrer" />
+                    {creatorPhoto
+                      ? <img src={creatorPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white" referrerPolicy="no-referrer" />
                       : <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.65)' }}><Users className="w-4 h-4 text-zinc-400" /></div>
                     }
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${room.creatorName || '익명'}의 방`, `${room.creatorName || 'Anonymous'}'s room`)}</p>
+                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${creatorName || '익명'}의 방`, `${creatorName || 'Anonymous'}'s room`)}</p>
                         {isOwn && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 text-white" style={{ background: '#1a2418' }}>{t('나', 'Me')}</span>}
                       </div>
                       {room.description

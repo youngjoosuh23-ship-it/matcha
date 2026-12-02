@@ -17,6 +17,37 @@ service cloud.firestore {
       return exists(p) && get(p).data.placeId == placeId && get(p).data.expiresAt > request.time;
     }
 
+    // 맵 필드(이름·사진 등)에서 내 항목만 바뀌었는가 (참가자 추가·남 사칭 차단)
+    function onlyMine(field) {
+      return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys()
+        .hasOnly([request.auth.uid]);
+    }
+    function mine(field, max) {
+      let v = request.resource.data.get(field, {}).get(request.auth.uid, '');
+      return v is string && v.size() <= max;
+    }
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+    // 사진: 비움 | 앱이 만든 data: 이미지 | 구글 프로필 사진만. 외부 주소는 막는다
+    // (남의 서버 이미지를 띄우면 보는 사람의 IP·접속 시각이 그 서버로 샌다)
+    function pic(v, max) {
+      return str(v, max) && (v == ''
+        || v.matches('data:image/(jpeg|svg[+]xml)[;,].*')
+        || v.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'));
+    }
+    function myPic(field, max) {
+      return pic(request.resource.data.get(field, {}).get(request.auth.uid, ''), max);
+    }
+    // 메시지 사진: 우리 버킷의 내 폴더에 올린 파일만 (storage.rules 경로 {kind}/{방}/{uid}/{파일})
+    // 버킷 이름은 firebase-applet-config.json의 storageBucket. 테스트가 그 값으로 검사하므로 바뀌면 테스트가 실패한다
+    function myUpload(kind) {
+      let v = request.resource.data.get('imageUrl', '');
+      return v == '' || (str(v, 2000) && v.matches(
+        'https://firebasestorage[.]googleapis[.]com/v0/b/gen-lang-client-0751433140[.]firebasestorage[.]app/o/'
+        + kind + '%2F[^/?#%]+%2F' + request.auth.uid + '%2F[^/?#]+[?]alt=media&token=[a-f0-9-]+'));
+    }
+
     // Default deny
     match /{document=**} {
       allow read, write: if false;
@@ -41,8 +72,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['fromUid', 'name', 'photo', 'field', 'lookingFor', 'linkedin', 'email', 'chatId', 'placeName', 'createdAt'])
           && d.fromUid == fromUid
           && d.name is string && d.name.size() <= 60
-          && d.photo is string && d.photo.size() <= 100000
-          && (d.photo == '' || d.photo.matches('https://.*') || d.photo.matches('data:image/jpeg;base64,.*'))
+          && pic(d.photo, 100000)
           && d.field is string && d.field.size() <= 60
           && d.lookingFor is string && d.lookingFor.size() <= 40
           && d.linkedin is string && d.linkedin.size() <= 200
@@ -70,6 +100,14 @@ service cloud.firestore {
             'userName', 'userPhoto', 'userStyle', 'userTags', 'userField', 'userBio', 'userLookingFor', 'isCustomLocation', 'pinId'
           ])
           && isValidId(d.placeId)
+          && str(d.placeName, 100)
+          && d.location.lat is number && d.location.lng is number
+          && d.checkInAt is timestamp
+          && str(d.userName, 100) && pic(d.userPhoto, 2000)
+          && d.userStyle in ['quiet', 'light', 'business', 'language', 'friendly']
+          && d.userTags is list && d.userTags.size() <= 10
+          && str(d.userField, 60) && str(d.get('userBio', ''), 300) && str(d.userLookingFor, 60)
+          && d.get('isCustomLocation', false) is bool
           && d.expiresAt is timestamp
           && d.expiresAt <= request.time + duration.value(65, 'm') // 1h TTL + buffer, blocks permanent check-ins
           && isValidId(d.pinId) && pin.placeId == d.placeId && pin.expiresAt == d.expiresAt;
@@ -103,9 +141,19 @@ service cloud.firestore {
       function isParty() {
         return request.auth.uid == resource.data.fromUserId || request.auth.uid == resource.data.toUserId;
       }
+      // 만료 ≤ 35분 → TTL 우회(영구 보관) 차단
+      function isValidRequest() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['fromUserId', 'fromUserName', 'fromUserPhoto', 'toUserId', 'toUserName', 'toUserPhoto',
+            'placeId', 'placeName', 'status', 'message', 'createdAt', 'expiresAt'])
+          && str(d.fromUserName, 100) && pic(d.fromUserPhoto, 2000)
+          && str(d.get('toUserName', ''), 100) && pic(d.get('toUserPhoto', ''), 2000)
+          && str(d.placeName, 100) && str(d.get('message', ''), 200)
+          && d.expiresAt is timestamp && d.expiresAt <= request.time + duration.value(35, 'm');
+      }
       allow read: if isSignedIn() && isParty();
       // 같은 장소에 둘 다 체크인해 있을 때만 신청 (원격 커피챗·명함 교환 차단)
-      allow create: if isSignedIn()
+      allow create: if isSignedIn() && isValidRequest()
         && request.resource.data.fromUserId == request.auth.uid
         && request.resource.data.toUserId != request.auth.uid
         && request.resource.data.status == 'pending'
@@ -124,32 +172,34 @@ service cloud.firestore {
       function isParticipant() {
         return isSignedIn() && request.auth.uid in resource.data.participants;
       }
-      // 받은 사람이 수락한 요청으로만 생성 (가짜 채팅방으로 명함·메시지 보내기 차단)
+      // 받은 사람이 수락한 요청으로만 생성 (가짜 채팅방으로 명함·메시지 보내기 차단).
+      // 채팅방 ID = 요청 ID → 요청 하나에 채팅방 하나. 만료 ≤ 24시간 → TTL 우회 차단.
+      // 상대 이름·사진은 요청에 적힌 그대로만 (사칭 차단), 내 것만 직접 넣는다.
       function fromAcceptedRequest() {
         let d = request.resource.data;
         let r = get(/databases/$(database)/documents/chat_requests/$(d.requestId)).data;
-        return r.toUserId == request.auth.uid && r.status == 'accepted'
-          && d.participants == [r.fromUserId, r.toUserId];
+        let them = r.fromUserId;
+        return chatId == d.requestId
+          && r.toUserId == request.auth.uid && r.status == 'accepted'
+          && d.keys().hasOnly(['participants', 'placeId', 'placeName', 'requestId', 'createdAt', 'expiresAt', 'participantNames', 'participantPhotos'])
+          && d.participants == [them, r.toUserId]
+          && d.placeId == r.placeId && d.placeName == r.placeName
+          && d.expiresAt is timestamp && d.expiresAt <= request.time + duration.value(1445, 'm')
+          && d.participantNames.keys().hasOnly(d.participants) && d.participantPhotos.keys().hasOnly(d.participants)
+          && d.participantNames.get(them, '') == r.fromUserName && d.participantPhotos.get(them, '') == r.fromUserPhoto
+          && mine('participantNames', 100) && myPic('participantPhotos', 100000);
       }
-      // 참가자는 마지막 메시지·종료·자기 이름/사진/링크만 바꿀 수 있다 (참가자 추가·상대 사칭 차단)
-      function onlyMine(field) {
-        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys()
-          .hasOnly([request.auth.uid]);
-      }
-      function mine(field, max) {
-        let v = request.resource.data.get(field, {}).get(request.auth.uid, '');
-        return v is string && v.size() <= max;
-      }
+      // 참가자는 마지막 메시지·종료·자기 이름/사진/링크만 바꿀 수 있다
       function validChatUpdate() {
         let d = request.resource.data;
         return d.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt', 'endedAt', 'participantNames', 'participantPhotos', 'participantLinks'])
           && d.get('lastMessage', '') is string && d.get('lastMessage', '').size() <= 2000
           && onlyMine('participantNames') && onlyMine('participantPhotos') && onlyMine('participantLinks')
-          && mine('participantNames', 100) && mine('participantPhotos', 100000) && mine('participantLinks', 200);
+          && mine('participantNames', 100) && myPic('participantPhotos', 100000) && mine('participantLinks', 200);
       }
       allow read: if isParticipant();
       allow update: if isParticipant() && validChatUpdate();
-      allow create: if isSignedIn() && isValidId(request.resource.data.requestId) && fromAcceptedRequest();
+      allow create: if isSignedIn() && isValidId(chatId) && fromAcceptedRequest();
       allow delete: if false;
 
       // Messages subcollection
@@ -159,6 +209,7 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
           && request.resource.data.keys().hasOnly(['senderId', 'text', 'imageUrl', 'createdAt', 'expiresAt'])
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && myUpload('chats')
           // 채팅방과 함께 TTL 삭제 (영구 메시지 차단)
           && request.resource.data.expiresAt == get(/databases/$(database)/documents/chats/$(chatId)).data.expiresAt;
         allow update, delete: if false;
@@ -196,6 +247,9 @@ service cloud.firestore {
           && d.endAt is timestamp && d.endAt > request.time
           && d.endAt <= request.time + duration.value(25, 'h')
           && d.attendees == [request.auth.uid]
+          && str(d.creatorName, 100) && pic(d.creatorPhoto, 2000)
+          && d.attendeeNames.keys().hasOnly([request.auth.uid]) && d.attendeePhotos.keys().hasOnly([request.auth.uid])
+          && mine('attendeeNames', 100) && myPic('attendeePhotos', 2000)
           && liveAt(request.auth.uid, d.placeId);
       }
       allow read: if isSignedIn();
@@ -205,8 +259,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description'])
           && validText(request.resource.data))
         || (request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['attendees', 'attendeeNames', 'attendeePhotos', 'attendeeCount'])
+              .hasOnly(['attendees', 'attendeeNames', 'attendeePhotos'])
             && selfOnlyAttendeeChange()
+            // 내 이름·사진만 (남의 참가자 이름 바꾸기 차단)
+            && onlyMine('attendeeNames') && onlyMine('attendeePhotos')
+            && mine('attendeeNames', 100) && myPic('attendeePhotos', 2000)
             && (!isJoining() || (resource.data.endAt > request.time && liveAt(request.auth.uid, resource.data.placeId))))
       );
       allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
@@ -215,21 +272,41 @@ service cloud.firestore {
     // Open Chat Rooms — ID format: {placeId}_{userId}, one room per user per place
     match /openRooms/{roomId} {
       allow read: if isSignedIn();
-      // Only the creator can create their own room (roomId must end with their uid)
-      allow create: if isSignedIn()
-        && request.resource.data.creatorId == request.auth.uid
-        && roomId == (request.resource.data.placeId + '_' + request.auth.uid);
-      // Members can update membership/last-message fields; never another uid's membership
+      // 방장 본인만, 멤버는 나 혼자로 생성 (남을 멤버로 끼워 넣기 차단)
+      function isValidNewRoom() {
+        let d = request.resource.data;
+        let me = request.auth.uid;
+        return d.keys().hasOnly(['id', 'placeId', 'placeName', 'creatorId', 'creatorName', 'creatorPhoto', 'description', 'members', 'memberNames', 'memberPhotos', 'createdAt'])
+          && d.creatorId == me && d.id == roomId
+          && str(d.placeId, 256) && roomId == d.placeId + '_' + me
+          && str(d.placeName, 100) && str(d.description, 200)
+          && str(d.creatorName, 100) && pic(d.creatorPhoto, 2000)
+          && d.members == [me]
+          && d.memberNames.keys().hasOnly([me]) && d.memberNames.get(me, null) == d.creatorName
+          && d.memberPhotos.keys().hasOnly([me]) && d.memberPhotos.get(me, null) == d.creatorPhoto
+          && d.createdAt is timestamp
+          && liveAt(me, d.placeId);
+      }
+      allow create: if isSignedIn() && isValidNewRoom();
+      // 멤버는 자기 참가·이름·사진, 마지막 메시지만 바꿀 수 있다 (남의 멤버십·이름 변경 차단)
       function selfOnlyMemberChange() {
         let added = request.resource.data.members.removeAll(resource.data.members);
         let removed = resource.data.members.removeAll(request.resource.data.members);
         return added.hasOnly([request.auth.uid]) && removed.hasOnly([request.auth.uid]);
       }
+      // 새로 참여할 때는 그 장소에 체크인해 있어야 한다 (멀리서 들어와 엿보기 차단)
+      function joinsFromHere() {
+        return request.auth.uid in resource.data.members || liveAt(request.auth.uid, resource.data.placeId);
+      }
       allow update: if isSignedIn()
         && (request.auth.uid in resource.data.members || request.auth.uid in request.resource.data.members)
+        && joinsFromHere()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['members', 'memberNames', 'memberPhotos', 'memberCount', 'lastMessage', 'lastMessageAt'])
-        && selfOnlyMemberChange();
+          .hasOnly(['members', 'memberNames', 'memberPhotos', 'lastMessage', 'lastMessageAt'])
+        && selfOnlyMemberChange()
+        && onlyMine('memberNames') && onlyMine('memberPhotos')
+        && mine('memberNames', 100) && myPic('memberPhotos', 2000)
+        && str(request.resource.data.get('lastMessage', ''), 2000);
       // Creator can always delete; last remaining member can delete to clean up empty room
       allow delete: if isSignedIn() && (
         resource.data.creatorId == request.auth.uid ||
@@ -237,10 +314,17 @@ service cloud.firestore {
       );
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/openRooms/$(roomId)).data.members;
+        function room() {
+          return get(/databases/$(database)/documents/openRooms/$(roomId)).data;
+        }
+        allow read: if isSignedIn() && request.auth.uid in room().members;
         allow create: if isSignedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/openRooms/$(roomId)).data.members
+          && request.auth.uid in room().members
           && request.resource.data.senderId == request.auth.uid
+          // 방에 등록된 내 이름·사진으로만 (사칭 차단)
+          && request.resource.data.senderName == room().memberNames.get(request.auth.uid, null)
+          && request.resource.data.senderPhoto == room().memberPhotos.get(request.auth.uid, null)
+          && myUpload('openRooms')
           && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'senderPhoto', 'text', 'imageUrl', 'createdAt', 'expiresAt'])
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
           // 24시간 TTL 삭제 (영구 메시지 차단)
@@ -286,6 +370,12 @@ service cloud.firestore {
           && d.capacity is int && d.capacity >= 2 && d.capacity <= 50
           && d.participantIds.size() <= 100;
       }
+      // 참가자 카드: 닉네임·사진·직군·찾는 것만, 길이 제한 (큰 값으로 문서 1MB 채워 참가 막기 차단)
+      function validCard(c) {
+        return c == null || (c.keys().hasOnly(['name', 'photo', 'field', 'lookingFor'])
+          && str(c.name, 100) && pic(c.photo, 2000)
+          && str(c.get('field', ''), 60) && str(c.get('lookingFor', ''), 60));
+      }
       // after = before에서 일부만 빠진 것 (추가·순서 변경 없음)
       function onlyRemoved(before, after) {
         return before.removeAll(before.removeAll(after)) == after;
@@ -318,6 +408,7 @@ service cloud.firestore {
         let r = resource.data;
         return d.diff(r).affectedKeys().hasOnly(['participantIds', 'participants'])
           && d.participants.diff(r.participants).affectedKeys().hasOnly([request.auth.uid])
+          && validCard(d.participants.get(request.auth.uid, null))
           && d.participantIds.size() <= 100
           && (
             (r.status == 'open' && r.startAt > request.time && selfAppended(r.participantIds, d.participantIds))
@@ -334,6 +425,8 @@ service cloud.firestore {
           && d.hostId == request.auth.uid
           && d.participantIds == [request.auth.uid]
           && d.participants.keys().hasOnly([request.auth.uid])
+          && validCard(d.participants.get(request.auth.uid, null))
+          && str(d.hostName, 100) && pic(d.hostPhoto, 2000)
           && d.status == 'open'
           && d.category in ['reading', 'study', 'sports', 'boardgame', 'language', 'etc']
           && validContent(d)
@@ -372,22 +465,42 @@ service cloud.firestore {
           && ((d.visibility == 'private' && d.sharedWith.size() == 0)
             || (d.visibility == 'shared' && d.sharedWith.size() > 0));
       }
+      function isValidMark(d) {
+        return d.keys().hasOnly(['creatorId', 'creatorName', 'creatorPhoto', 'placeName', 'location', 'memo', 'scheduledAt', 'visibility', 'sharedWith', 'createdAt'])
+          && d.creatorId == request.auth.uid
+          && str(d.creatorName, 100)
+          && pic(d.creatorPhoto, 100000)
+          && str(d.placeName, 100)
+          && d.location.lat is number && d.location.lng is number
+          && str(d.memo, 500)
+          && d.get('scheduledAt', request.time) is timestamp
+          && d.createdAt is timestamp
+          && validVisibility(d);
+      }
       allow read: if isCreator() || isSharedWithMe();
-      allow create: if isSignedIn()
-        && request.resource.data.creatorId == request.auth.uid
-        && validVisibility(request.resource.data);
-      allow update: if isCreator()
-        && request.resource.data.creatorId == resource.data.creatorId
-        && validVisibility(request.resource.data);
+      allow create: if isSignedIn() && isValidMark(request.resource.data);
+      allow update: if false; // 앱은 수정하지 않음 (만들기·삭제만)
       allow delete: if isCreator();
     }
 
     // Feedback
+    // 커피챗 상대에게만, 채팅방당 한 번 (ID = chatId_보낸uid). 창업자가 콘솔에서 검토
     match /feedback/{feedbackId} {
-      allow create: if isSignedIn() && request.resource.data.fromUserId == request.auth.uid;
-      // Reviews (isReview == true) are public; private feedback is restricted to parties.
+      function isValidFeedback() {
+        let d = request.resource.data;
+        let chat = get(/databases/$(database)/documents/chats/$(d.chatId)).data;
+        return d.keys().hasOnly(['fromUserId', 'toUserId', 'chatId', 'kind', 'note', 'isReview', 'createdAt'])
+          && d.fromUserId == request.auth.uid
+          && isValidId(d.chatId) && feedbackId == d.chatId + '_' + request.auth.uid
+          && d.toUserId != request.auth.uid
+          && request.auth.uid in chat.participants && d.toUserId in chat.participants
+          && d.kind in ['recommend', 'report']
+          && str(d.note, 500)
+          && d.isReview == false
+          && d.createdAt is timestamp;
+      }
+      allow create: if isSignedIn() && isValidFeedback();
       allow read: if isSignedIn() && (
-        resource.data.isReview == true ||
         resource.data.fromUserId == request.auth.uid ||
         resource.data.toUserId == request.auth.uid
       );

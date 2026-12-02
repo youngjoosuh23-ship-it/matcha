@@ -102,9 +102,12 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
       } else {
         await sendMessage(chat, myProfile.uid, msg);
       }
-    } catch (e: any) {
+    } catch (e) {
       console.error('send error:', e);
-      setUploadError(e?.message ?? String(e));
+      // 보내지 못한 글·사진은 입력창에 되돌린다
+      setText(prev => prev || msg);
+      setImagePreview(prev => prev ?? preview);
+      setUploadError(t('보내지 못했어요. 다시 시도해 주세요.', "Couldn't send. Please try again."));
       setTimeout(() => setUploadError(null), 6000);
     } finally {
       setSending(false);

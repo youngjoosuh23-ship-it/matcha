@@ -1,4 +1,4 @@
-import { collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, where, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
 import type { UserProfile, ChatRequest } from '../../types';
 import { publicName, publicPhoto } from '../identity';
@@ -37,7 +37,8 @@ export const respondToRequest = async (
   await updateDoc(doc(db, 'chat_requests', request.id), { status });
 
   if (status === 'accepted') {
-    const chatRef = await addDoc(collection(db, 'chats'), {
+    // 채팅방 ID = 요청 ID (규칙: 요청 하나에 채팅방 하나)
+    await setDoc(doc(db, 'chats', request.id), {
       participants: [request.fromUserId, request.toUserId],
       placeId: request.placeId,
       placeName: request.placeName,
@@ -53,7 +54,7 @@ export const respondToRequest = async (
         [request.toUserId]: myProfile.photoURL,
       },
     });
-    return chatRef.id;
+    return request.id;
   }
   return null;
 };

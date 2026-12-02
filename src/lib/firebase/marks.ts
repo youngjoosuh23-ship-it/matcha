@@ -17,11 +17,11 @@ export const createMark = async (
 ): Promise<string> => {
   const ref = await addDoc(collection(db, 'marks'), {
     creatorId,
-    creatorName,
+    creatorName: creatorName.slice(0, 100),
     creatorPhoto,
-    placeName,
+    placeName: placeName.slice(0, 100),
     location,
-    memo: memo || '',
+    memo: memo.slice(0, 500),
     ...(scheduledAt ? { scheduledAt: Timestamp.fromDate(scheduledAt) } : {}),
     visibility: sharedWith.length > 0 ? 'shared' : 'private',
     sharedWith,

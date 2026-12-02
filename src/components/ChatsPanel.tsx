@@ -206,8 +206,8 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                         >
                           <button onClick={() => onOpenRoom(room)} className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3.5 text-left">
                             <div className="relative shrink-0">
-                              {room.creatorPhoto
-                                ? <img src={room.creatorPhoto} alt={room.creatorName} className="w-12 h-12 rounded-full object-cover" referrerPolicy="no-referrer" />
+                              {(room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto)
+                                ? <img src={room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto} alt="" className="w-12 h-12 rounded-full object-cover" referrerPolicy="no-referrer" />
                                 : <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.65)' }}><Users className="w-5 h-5 text-zinc-400" /></div>
                               }
                               <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full border-2 border-white flex items-center justify-center" style={{ background: '#8b4a2e' }}>

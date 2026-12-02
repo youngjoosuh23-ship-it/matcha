@@ -7,7 +7,6 @@ import { cn } from '../lib/utils';
 import EmojiPicker from './EmojiPicker';
 import { fullscreenBg, chatBarBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
-import { publicName, publicPhoto } from '../lib/identity';
 
 interface OpenChatModalProps {
   room: OpenRoom;
@@ -52,9 +51,14 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
         imageUrl = await uploadOpenRoomImage(room.id, preview.file);
         setUploading(false);
       }
-      await sendOpenMessage(room.id, myProfile.uid, publicName(myProfile), publicPhoto(myProfile), msg, imageUrl);
+      // 방에 등록된 내 이름·사진으로만 보낼 수 있다 (규칙: 사칭 차단)
+      await sendOpenMessage(room.id, myProfile.uid, room.memberNames[myProfile.uid] ?? '', room.memberPhotos[myProfile.uid] ?? '', msg, imageUrl);
     } catch (e) {
       console.error('send error:', e);
+      // 보내지 못한 글·사진은 입력창에 되돌린다
+      setText(prev => prev || msg);
+      setImagePreview(prev => prev ?? preview);
+      alert(t('보내지 못했어요. 다시 시도해 주세요.', "Couldn't send. Please try again."));
     } finally {
       setSending(false);
       setUploading(false);
@@ -164,14 +168,14 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
                 {!isMine && (
                   <div className="w-8 shrink-0 self-end">
                     {isFirstInGroup && (
-                      <img src={msg.senderPhoto} alt={msg.senderName} className="w-8 h-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+                      <img src={room.memberPhotos?.[msg.senderId] ?? msg.senderPhoto} alt="" className="w-8 h-8 rounded-full object-cover" referrerPolicy="no-referrer" />
                     )}
                   </div>
                 )}
 
                 <div className={cn('max-w-[72%] flex flex-col gap-1', isMine ? 'items-end' : 'items-start')}>
                   {!isMine && isFirstInGroup && (
-                    <span className="text-[11px] font-bold text-zinc-500 pl-1">{msg.senderName}</span>
+                    <span className="text-[11px] font-bold text-zinc-500 pl-1">{room.memberNames?.[msg.senderId] ?? msg.senderName}</span>
                   )}
 
                   {msg.imageUrl && (

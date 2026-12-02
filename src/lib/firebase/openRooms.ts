@@ -1,6 +1,6 @@
 import {
   doc, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove,
-  collection, addDoc, onSnapshot, query, where, orderBy,
+  collection, addDoc, getDocs, onSnapshot, query, where, orderBy,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -20,11 +20,11 @@ export const createOpenRoom = async (
   await setDoc(doc(db, 'openRooms', id), {
     id,
     placeId,
-    placeName,
+    placeName: placeName.slice(0, 100),
     creatorId: userId,
     creatorName: userName,
     creatorPhoto: userPhoto,
-    description: description ?? '',
+    description: (description ?? '').slice(0, 200),
     members: [userId],
     memberNames: { [userId]: userName },
     memberPhotos: { [userId]: userPhoto },
@@ -43,6 +43,14 @@ export const joinOpenRoom = async (
     [`memberNames.${userId}`]: userName,
     [`memberPhotos.${userId}`]: userPhoto,
   });
+};
+
+// 닉네임·사진을 바꾸면 내가 들어가 있는 방에도 반영 (규칙: 내 항목만 수정 가능)
+export const syncMyRoomProfile = async (userId: string, userName: string, userPhoto: string) => {
+  const rooms = await getDocs(query(collection(db, 'openRooms'), where('members', 'array-contains', userId)));
+  await Promise.all(rooms.docs
+    .filter(d => d.data().memberNames?.[userId] !== userName || d.data().memberPhotos?.[userId] !== userPhoto)
+    .map(d => updateDoc(d.ref, { [`memberNames.${userId}`]: userName, [`memberPhotos.${userId}`]: userPhoto })));
 };
 
 export const leaveOpenRoom = async (roomId: string, userId: string, isLast: boolean): Promise<void> => {
