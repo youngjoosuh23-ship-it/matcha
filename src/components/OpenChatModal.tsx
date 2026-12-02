@@ -233,7 +233,7 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
         <AnimatePresence>
           {showEmoji && (
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="absolute bottom-full left-4 mb-1">
-              <EmojiPicker onSelect={(e) => { setText(p => p + e); inputRef.current?.focus(); }} onClose={() => setShowEmoji(false)} />
+              <EmojiPicker onSelect={(e) => { setText(p => (p + e).length <= 2000 ? p + e : p); inputRef.current?.focus(); }} onClose={() => setShowEmoji(false)} />
             </motion.div>
           )}
         </AnimatePresence>

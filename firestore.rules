@@ -42,12 +42,13 @@ service cloud.firestore {
         && (v.size() <= 6 || str(v[6], 30)) && (v.size() <= 7 || str(v[7], 30))
         && (v.size() <= 8 || str(v[8], 30)) && (v.size() <= 9 || str(v[9], 30));
     }
-    // 사진: 비움 | 앱이 만든 data: 이미지 | 구글 프로필 사진만. 외부 주소는 막는다
+    // 사진: 비움 | 앱이 만든 data: 이미지 | 구글 프로필 사진(lh*.googleusercontent.com)만. 외부 주소는 막는다
+    // (다른 *.googleusercontent.com 중에는 아무 주소나 대신 불러오는 이미지 프록시가 있다)
     // (남의 서버 이미지를 띄우면 보는 사람의 IP·접속 시각이 그 서버로 샌다)
     function pic(v, max) {
       return str(v, max) && (v == ''
         || v.matches('data:image/(jpeg|svg[+]xml)[;,].*')
-        || v.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'));
+        || v.matches('https://lh[0-9]+[.]googleusercontent[.]com/.*'));
     }
     // 목록(번개 참가자·오픈채팅 멤버)에서 바뀐 것은 나 하나뿐: 그대로 | 끝에 한 번 추가(arrayUnion) | 빠짐(arrayRemove).
     // 같은 uid를 여러 번 넣어 인원을 부풀리거나 문서를 1MB까지 채워 참가를 막는 것을 차단
@@ -259,7 +260,7 @@ service cloud.firestore {
           && d.placeId is string && d.placeId.size() > 0 && d.placeId.size() <= 256
           && validText(d)
           && d.locationName is string && d.locationName.size() <= 100
-          && d.location.lat is number && d.location.lng is number
+          && latLng(d.location)
           && d.endAt is timestamp && d.endAt > request.time
           && d.endAt <= request.time + duration.value(25, 'h')
           && d.attendees == [request.auth.uid]
@@ -446,7 +447,7 @@ service cloud.firestore {
           && validContent(d)
           && d.placeId is string && d.placeId.size() > 0 && d.placeId.size() <= 256
           && d.placeName is string && d.placeName.size() > 0 && d.placeName.size() <= 100
-          && d.location.lat is number && d.location.lng is number
+          && latLng(d.location)
           && d.startAt is timestamp && d.startAt > request.time
           && d.startAt <= request.time + duration.value(28, 'd')
           && d.endAt is timestamp && d.endAt > d.startAt
@@ -485,7 +486,7 @@ service cloud.firestore {
           && str(d.creatorName, 100)
           && pic(d.creatorPhoto, 100000)
           && str(d.placeName, 100)
-          && d.location.lat is number && d.location.lng is number
+          && latLng(d.location)
           && str(d.memo, 500)
           && d.get('scheduledAt', request.time) is timestamp
           && d.createdAt is timestamp

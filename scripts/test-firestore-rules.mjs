@@ -40,6 +40,7 @@ const set = (db, id, fields) => updateDoc(doc(db, 'meetups', id), fields);
 
 // ── meetups: 생성 ──
 await allow('유효한 모임 생성', setDoc(doc(alice, 'meetups', 'm1'), meetup()));
+await deny('모임 좌표에 다른 키', setDoc(doc(alice, 'meetups', 'mjunk'), meetup({ location: { lat: 37.5, lng: 127, junk: 'x'.repeat(1000) } })));
 await deny('startAt 29일 후', setDoc(doc(alice, 'meetups', 'x1'), meetup({ startAt: at(29 * D), endAt: at(29 * D + H) })));
 await deny('startAt 과거', setDoc(doc(alice, 'meetups', 'x2'), meetup({ startAt: at(-H), endAt: at(H) })));
 await deny('진행 13시간', setDoc(doc(alice, 'meetups', 'x3'), meetup({ endAt: at(D + 13 * H) })));
@@ -117,6 +118,8 @@ await deny('체크인과 다른 장소의 핀', checkIn(dave, 'dave', 'P5', H, {
 await deny('체크인 2시간 (영구 체크인 차단)', checkIn(erin, 'erin', 'P2', 2 * H));
 await deny('체크인 닉네임 101자', checkIn(erin, 'erin', 'P2', H, { userName: 'x'.repeat(101) }));
 await deny('체크인 사진에 외부 주소 (IP 추적)', checkIn(erin, 'erin', 'P2', H, { userPhoto: 'https://evil.example/p.gif' }));
+await deny('체크인 사진에 구글 이미지 프록시 (IP 추적)', checkIn(erin, 'erin', 'P2', H, { userPhoto: 'https://images1-focus-opensocial.googleusercontent.com/gadgets/proxy?url=https://evil.example/p.gif' }));
+await allow('체크인 사진에 구글 프로필 사진', checkIn(erin, 'erin', 'P2', H, { userPhoto: 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c' }));
 await deny('체크인 소개 301자', checkIn(erin, 'erin', 'P2', H, { userBio: 'x'.repeat(301) }));
 await deny('체크인 태그 11개', checkIn(erin, 'erin', 'P2', H, { userTags: Array(11).fill('t') }));
 await deny('체크인 태그 하나가 30만 자', checkIn(erin, 'erin', 'P2', H, { userTags: ['UX', 'x'.repeat(300000)] }));
@@ -134,6 +137,7 @@ await deny('장소 없는 번개', setDoc(doc(alice, 'events', 'b0'), (({ placeI
 await deny('번개에 남을 참가자로 넣기', setDoc(doc(alice, 'events', 'b0'), event('alice', { attendees: ['alice', 'bob'] })));
 await deny('번개에 모르는 필드', setDoc(doc(alice, 'events', 'b0'), event('alice', { hack: 1 })));
 await allow('체크인한 장소에서 번개 열기', setDoc(doc(alice, 'events', 'b1'), event('alice')));
+await deny('번개 좌표에 다른 키', setDoc(doc(alice, 'events', 'bjunk'), event('alice', { location: { lat: 37.5, lng: 127, junk: 'x'.repeat(1000) } })));
 await deny('체크인 안 한 bob 참가', boltJoin(bob, 'b1', 'bob'));
 await deny('다른 곳 체크인한 carol 참가', boltJoin(carol, 'b1', 'carol'));
 await allow('bob P1 체크인', checkIn(bob, 'bob', 'P1'));
@@ -230,6 +234,7 @@ const mark = (over = {}) => ({
   location: { lat: 37.5, lng: 127 }, memo: '', visibility: 'private', sharedWith: [], createdAt: serverTimestamp(), ...over,
 });
 await allow('나만 보기 마킹 생성', setDoc(doc(alice, 'marks', 'k1'), mark()));
+await deny('마킹 좌표에 다른 키', setDoc(doc(alice, 'marks', 'kjunk'), mark({ location: { lat: 37.5, lng: 127, junk: 'x'.repeat(1000) } })));
 await allow('작성자는 나만 보기 마킹 읽기', getDoc(doc(alice, 'marks', 'k1')));
 await deny('다른 사람은 나만 보기 마킹 못 읽음', getDoc(doc(bob, 'marks', 'k1')));
 await deny('비로그인은 마킹 못 읽음', getDoc(doc(anon, 'marks', 'k1')));

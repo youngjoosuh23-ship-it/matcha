@@ -124,7 +124,7 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
   };
 
   const appendEmoji = (emoji: string) => {
-    setText(prev => prev + emoji);
+    setText(prev => (prev + emoji).length <= 2000 ? prev + emoji : prev);
     inputRef.current?.focus();
   };
 
