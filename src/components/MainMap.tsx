@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { Map, useMap, useMapsLibrary, AdvancedMarker } from '@vis.gl/react-google-maps';
-import { collection, onSnapshot, query, setDoc, deleteDoc, doc, Timestamp } from 'firebase/firestore';
-import { db, subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, subscribeToUpcomingMeetups } from '../lib/firebase';
-import { CheckIn, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
+import { Timestamp } from 'firebase/firestore';
+import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, subscribeToUpcomingMeetups, subscribeToPins, checkIn } from '../lib/firebase';
+import { Pin, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
 import { filterMeetups, distKm, DEFAULT_MEETUP_FILTER, type MeetupFilter, type MeetupPeriod } from '../lib/meetupFilter';
 import { buildPlacePins, clusterPins, CAFE_TYPES, type PlacePin } from '../lib/placePins';
 
@@ -23,7 +23,6 @@ import MarksPanel from './MarksPanel';
 import MarkVisibilityPicker from './MarkVisibilityPicker';
 import CafeSearchBar from './CafeSearchBar';
 import ActivePlacesSheet, { type PickPlace } from './ActivePlacesSheet';
-import { handleFirestoreError, OperationType } from '../lib/error-handler';
 import { MapPin, X, LocateFixed, CalendarDays, Ellipsis, Coffee, Landmark, PartyPopper, Drama, Toilet, Clock, Lock, Users, Info, Wallet, Link, BookOpen, Flame, MapPinned } from 'lucide-react';
 import CafeDetails from './CafeDetails';
 import HotplPanel from './HotplPanel';
@@ -88,7 +87,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   const { lang, t } = useLanguage();
   const map = useMap();
   const placesLib = useMapsLibrary('places');
-  const [activeCheckins, setActiveCheckins] = useState<CheckIn[]>([]);
+  const [activeCheckins, setActiveCheckins] = useState<Pin[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
@@ -212,40 +211,8 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
     return () => listener.remove();
   }, [map]);
 
-  // Sync active check-ins from Firebase
-  useEffect(() => {
-    const checkinsPath = 'checkins';
-    const q = query(collection(db, checkinsPath));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const now = Date.now();
-      const checkins = snapshot.docs
-        .map(doc => doc.data() as CheckIn)
-        .filter(c => {
-          const ms = c.expiresAt?.toDate?.()?.getTime() ?? new Date(c.expiresAt).getTime();
-          return ms > now;
-        });
-      setActiveCheckins(checkins);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, checkinsPath);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // Auto-checkout when check-in expires (1 hour TTL)
-  useEffect(() => {
-    if (!profile) return;
-    const checkExpiry = () => {
-      const mine = activeCheckins.find(c => c.userId === profile.uid);
-      if (!mine) return;
-      const expiresMs = mine.expiresAt?.toDate?.()?.getTime() ?? new Date(mine.expiresAt).getTime();
-      if (expiresMs <= Date.now()) {
-        deleteDoc(doc(db, 'checkins', profile.uid)).catch(() => {});
-      }
-    };
-    checkExpiry();
-    const id = setInterval(checkExpiry, 60_000);
-    return () => clearInterval(id);
-  }, [activeCheckins, profile]);
+  // 지도·핫플은 익명 핀만 본다 (누가 어디 있는지는 같은 장소 체크인한 사람만). 만료된 건 TTL이 지움
+  useEffect(() => subscribeToPins(setActiveCheckins), []);
 
   const chatContacts = useMemo(() => {
     if (!profile) return [];
@@ -287,7 +254,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
         const location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         const placeId = `custom_${profile.uid}`;
         const placeName = customPlaceName.trim() || t('내 현재 위치', 'My current location');
-        const checkin: CheckIn = {
+        await checkIn({
           userId: profile.uid,
           placeId,
           placeName,
@@ -301,8 +268,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
           userField: profile.field ?? '',
           userLookingFor: profile.lookingFor ?? '',
           isCustomLocation: true,
-        };
-        await setDoc(doc(db, 'checkins', profile.uid), checkin);
+        });
         if (map) { map.panTo(location); map.setZoom(16); }
         setCustomCheckinModal(false);
         setCustomPlaceName('');
@@ -453,7 +419,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
     if (!acc[checkin.placeId]) acc[checkin.placeId] = [];
     acc[checkin.placeId].push(checkin);
     return acc;
-  }, {} as Record<string, CheckIn[]>), [activeCheckins]);
+  }, {} as Record<string, Pin[]>), [activeCheckins]);
 
   return (
     <div className={`relative h-full w-full${labelsOn ? ' map-labels-on' : ''}`}>

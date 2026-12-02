@@ -11,6 +11,11 @@ service cloud.firestore {
     function isValidId(id) {
       return id is string && id.size() <= 128;
     }
+    // uid가 지금 placeId에 체크인해 있는가 (만료 전)
+    function liveAt(uid, placeId) {
+      let p = /databases/$(database)/documents/checkins/$(uid);
+      return exists(p) && get(p).data.placeId == placeId && get(p).data.expiresAt > request.time;
+    }
 
     // Default deny
     match /{document=**} {
@@ -53,22 +58,44 @@ service cloud.firestore {
     }
 
     // Check-ins
+    // 체크인 상세(닉네임·직군)는 같은 장소에 체크인한 사람만 읽는다 → 원격으로 남의 위치 추적 불가.
+    // 지도의 "N명"은 익명 pins로 따로 보여 준다. 체크인과 핀은 같은 batch로 쓰고 서로 일치해야 한다.
     match /checkins/{userId} {
       function isValidCheckIn() {
         let d = request.resource.data;
+        let pin = getAfter(/databases/$(database)/documents/pins/$(d.pinId)).data;
         return d.userId == userId
           && d.keys().hasOnly([
             'userId', 'placeId', 'placeName', 'location', 'checkInAt', 'expiresAt',
-            'userName', 'userPhoto', 'userStyle', 'userTags', 'userField', 'userBio', 'userLookingFor', 'isCustomLocation'
+            'userName', 'userPhoto', 'userStyle', 'userTags', 'userField', 'userBio', 'userLookingFor', 'isCustomLocation', 'pinId'
           ])
+          && isValidId(d.placeId)
           && d.expiresAt is timestamp
-          && d.expiresAt <= request.time + duration.value(65, 'm'); // 1h TTL + buffer, blocks permanent check-ins
+          && d.expiresAt <= request.time + duration.value(65, 'm') // 1h TTL + buffer, blocks permanent check-ins
+          && isValidId(d.pinId) && pin.placeId == d.placeId && pin.expiresAt == d.expiresAt;
       }
-      allow read: if isSignedIn();
-      allow list: if isSignedIn(); // Crucial for "who is in this cafe"
+      allow get: if isOwner(userId) || (isSignedIn() && liveAt(request.auth.uid, resource.data.placeId));
+      allow list: if isSignedIn() && liveAt(request.auth.uid, resource.data.placeId);
       allow create: if isOwner(userId) && isValidCheckIn();
       allow update: if isOwner(userId) && isValidCheckIn();
       allow delete: if isOwner(userId);
+    }
+
+    // 익명 지도 핀: 장소·이름·좌표·만료 시각만. 내 체크인이 가리키는 핀만 만들고 지울 수 있다
+    match /pins/{pinId} {
+      function myCheckinPath() {
+        return /databases/$(database)/documents/checkins/$(request.auth.uid);
+      }
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['placeId', 'placeName', 'location', 'expiresAt'])
+        && request.resource.data.placeName is string && request.resource.data.placeName.size() <= 100
+        && request.resource.data.location is map
+        && getAfter(myCheckinPath()).data.pinId == pinId
+        && getAfter(myCheckinPath()).data.placeId == request.resource.data.placeId
+        && getAfter(myCheckinPath()).data.expiresAt == request.resource.data.expiresAt;
+      allow update: if false;
+      allow delete: if isSignedIn() && exists(myCheckinPath()) && get(myCheckinPath()).data.pinId == pinId;
     }
 
     // Chat Requests
@@ -77,8 +104,18 @@ service cloud.firestore {
         return request.auth.uid == resource.data.fromUserId || request.auth.uid == resource.data.toUserId;
       }
       allow read: if isSignedIn() && isParty();
-      allow create: if isSignedIn() && request.resource.data.fromUserId == request.auth.uid;
-      allow update: if isSignedIn() && isParty();
+      // 같은 장소에 둘 다 체크인해 있을 때만 신청 (원격 커피챗·명함 교환 차단)
+      allow create: if isSignedIn()
+        && request.resource.data.fromUserId == request.auth.uid
+        && request.resource.data.toUserId != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && liveAt(request.auth.uid, request.resource.data.placeId)
+        && liveAt(request.resource.data.toUserId, request.resource.data.placeId);
+      // 받은 사람만, 대기 중인 요청을 수락·거절 (상태 외 필드 변경 불가)
+      allow update: if isSignedIn() && request.auth.uid == resource.data.toUserId
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['accepted', 'declined'];
       allow delete: if false;
     }
 
@@ -132,13 +169,8 @@ service cloud.firestore {
     // 열기·참가는 그 장소에 체크인한 사람만. 장소와 시각은 생성 후 변경 불가.
     // 종료 ≤ 25시간 뒤로 제한 → endAt TTL로 Google 좌표·장소명이 하루 안에 지워짐.
     match /events/{eventId} {
-      function checkinPath() {
-        return /databases/$(database)/documents/checkins/$(request.auth.uid);
-      }
       function isCheckedInAt(placeId) {
-        return exists(checkinPath())
-          && get(checkinPath()).data.placeId == placeId
-          && get(checkinPath()).data.expiresAt > request.time;
+        return liveAt(request.auth.uid, placeId);
       }
       // Non-creators may only add/remove themselves from the attendee list, never another uid
       function selfOnlyAttendeeChange() {

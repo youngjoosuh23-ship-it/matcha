@@ -42,6 +42,15 @@ export interface CheckIn {
   userBio?: string;
   userLookingFor?: string;
   isCustomLocation?: boolean;
+  pinId?: string;       // pins/{pinId}: 지도 표시용 익명 핀
+}
+
+// 지도·핫플용 익명 핀. 누가 있는지는 없고 장소와 만료 시각만
+export interface Pin {
+  placeId: string;
+  placeName: string;
+  location: { lat: number; lng: number };
+  expiresAt: any;
 }
 
 export interface ChatRequest {

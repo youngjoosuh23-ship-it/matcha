@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { UserProfile, ChatStyle, CHAT_STYLE_ICON } from '../types';
 import { X, Camera, Plus, Trash2, Save, Languages, Briefcase, LogOut, User, Info, Bell } from 'lucide-react';
 import { doc, updateDoc, getDoc, deleteDoc, collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
-import { db, auth, leaveOpenRoom } from '../lib/firebase';
+import { db, auth, leaveOpenRoom, checkOut } from '../lib/firebase';
 import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg, inputStyle } from '../design/tokens';
@@ -41,7 +41,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
       const uid = profile.uid;
 
       // 본인 체크인 삭제
-      await deleteDoc(doc(db, 'checkins', uid)).catch(() => {});
+      await checkOut(uid).catch(() => {});
 
       // 오픈채팅방 — 나가기 (마지막 멤버면 삭제 시도)
       const roomsSnap = await getDocs(
@@ -132,7 +132,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
           userField: edited.field ?? '',
           userBio: edited.bio ?? '',
           userLookingFor: edited.lookingFor ?? '',
-        });
+        }).catch((e) => console.error('checkin sync:', e)); // 만료·예전 형식 체크인이어도 프로필 저장은 계속
       }
 
       onUpdate(edited);

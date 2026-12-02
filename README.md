@@ -220,16 +220,7 @@ matcha/
 
 ## Firebase 컬렉션 구조
 
-| 컬렉션 | 설명 |
-|--------|------|
-| `checkins/{userId}` | 체크인 (1시간 TTL 자동 만료) |
-| `chat_requests/{requestId}` | 채팅 요청 |
-| `chats/{chatId}/messages` | 채팅 메시지 (endedAt soft delete) |
-| `events/{eventId}` | 이벤트 (제목, 기간, 참여자 목록) |
-| `placeStats/{placeId}` | 장소별 이벤트 히스토리 (totalEvents, lastEventAt) |
-| `users/{userId}` | 유저 프로필 |
-| `marks/{markId}` | 수동 마킹 (장소명, 메모, 공유 설정) |
-| `openRooms/{roomId}` | 오픈채팅방 (장소 단위 그룹) |
+어떤 데이터를 어디에 저장하고, 누가 보고, 언제 지우는지는 **[docs/data-flow.md](docs/data-flow.md)**에 도식과 함께 정리돼 있어요.
 
 ---
 

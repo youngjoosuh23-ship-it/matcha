@@ -1,9 +1,8 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
-import { collection, onSnapshot, query, where, setDoc, deleteDoc, doc, Timestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace } from '../lib/firebase';
-import { CheckIn, UserProfile, ChatRequest, Chat, OpenRoom, Event, TourDetail, Meetup, MEETUP_CATEGORIES, CHAT_STYLE_ICON } from '../types';
+import { Timestamp } from 'firebase/firestore';
+import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace, subscribeToMyCheckin, subscribeToPlaceCheckins, subscribeToPins, checkIn, checkOut } from '../lib/firebase';
+import { CheckIn, Pin, UserProfile, ChatRequest, Chat, OpenRoom, Event, TourDetail, Meetup, MEETUP_CATEGORIES, CHAT_STYLE_ICON } from '../types';
 import { fetchTourDetail } from '../lib/tourapi';
 import { Leaf, X, MapPin, Check, Send, ChevronUp, Phone, Users, Clock, Zap, CalendarDays, QrCode } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -46,6 +45,17 @@ async function saveQrImage(dataUrl: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// 체크인은 장소 근처에서만. GPS는 조작 가능해서 일반 사용자 원격 체크인만 막는 수준
+// ponytail: 앱에서만 검사(규칙은 GPS를 못 봄). 파트너 카페가 생기면 시간마다 바뀌는 매장 QR로 강화
+const CHECKIN_RADIUS_M = 150;
+const distanceM = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+};
+const currentPosition = () => new Promise<GeolocationPosition>((res, rej) =>
+  navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }));
+
 export default function CafeDetails({ placeId, profile, sentRequests, activeChats, initialMeetup, autoCheckIn, onClose }: CafeDetailsProps) {
   const { lang, t } = useLanguage();
   const isCustomLocation = placeId.startsWith('custom_');
@@ -53,7 +63,9 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   const placesLib = useMapsLibrary('places');
   const [place, setPlace] = useState<google.maps.places.Place | null>(null);
   const [tourDetail, setTourDetail] = useState<TourDetail | null>(null);
-  const [localCheckins, setLocalCheckins] = useState<CheckIn[]>([]);
+  const [localCheckins, setLocalCheckins] = useState<CheckIn[]>([]); // 같은 장소에 체크인했을 때만 채워짐
+  const [myCheckin, setMyCheckin] = useState<CheckIn | null | undefined>(undefined); // undefined = 아직 불러오는 중
+  const [placePins, setPlacePins] = useState<Pin[]>([]);              // 체크인 전에도 보이는 익명 인원 수
   const [loading, setLoading] = useState(!isCustomLocation);
   const [checkingIn, setCheckingIn] = useState(false);
   const [requestTarget, setRequestTarget] = useState<CheckIn | null>(null);
@@ -103,19 +115,18 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   }, [placesLib, placeId, isCustomLocation, isTourPlace]);
 
   useEffect(() => {
-    const q = query(collection(db, 'checkins'), where('placeId', '==', placeId));
-    const unsub = onSnapshot(q, (snap) => {
-      const now = Date.now();
-      setLocalCheckins(snap.docs
-        .map(d => d.data() as CheckIn)
-        .filter(c => {
-          const ms = c.expiresAt?.toDate?.()?.getTime() ?? new Date(c.expiresAt).getTime();
-          return ms > now;
-        })
-      );
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'checkins'));
-    return () => unsub();
-  }, [placeId]);
+    if (!profile) return;
+    return subscribeToMyCheckin(profile.uid, setMyCheckin);
+  }, [profile?.uid]);
+
+  useEffect(() => subscribeToPins(setPlacePins, placeId), [placeId]);
+
+  // 누가 있는지는 여기 체크인한 사람만 볼 수 있음 (firestore.rules)
+  const isCheckedIn = myCheckin?.placeId === placeId;
+  useEffect(() => {
+    if (!isCheckedIn) { setLocalCheckins([]); return; }
+    return subscribeToPlaceCheckins(placeId, setLocalCheckins);
+  }, [placeId, isCheckedIn]);
 
   useEffect(() => {
     return subscribeToOpenRoomsByPlace(placeId, setOpenRooms);
@@ -137,7 +148,6 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   // 구독 중인 최신 문서로 상세 표시 — 취소/종료되면 목록에서 빠지며 자동으로 닫힘
   const selectedMeetup = placeMeetups.find(m => m.id === selectedMeetupId) ?? null;
 
-  const isCheckedIn = useMemo(() => localCheckins.some(c => c.userId === profile?.uid), [localCheckins, profile]);
 
   const getConnectionState = (targetUserId: string): { blocked: boolean; label: string } => {
     if (activeChats.some(c => c.participants.includes(targetUserId)))
@@ -162,10 +172,10 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   // 매장 QR로 들어오면 장소 정보가 준비되는 대로 한 번 체크인
   const autoCheckedRef = useRef(false);
   useEffect(() => {
-    if (!autoCheckIn || autoCheckedRef.current || !profile || !place || loading) return;
+    if (!autoCheckIn || autoCheckedRef.current || !profile || !place || loading || myCheckin === undefined) return;
     autoCheckedRef.current = true;
     if (!isCheckedIn) handleCheckIn();
-  }, [autoCheckIn, profile, place, loading, isCheckedIn]);
+  }, [autoCheckIn, profile, place, loading, isCheckedIn, myCheckin]);
 
   const handleCheckIn = async () => {
     if (!profile || checkingIn) return;
@@ -173,27 +183,24 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
     if (isTourPlace && !tourDetail) return;
 
     setCheckingIn(true);
-    const checkinRef = doc(db, 'checkins', profile.uid);
     try {
       if (isCheckedIn) {
-        await deleteDoc(checkinRef);
+        await checkOut(profile.uid);
       } else {
-        const customCheckin = localCheckins.find(c => c.placeId === placeId);
-        const placeName = isCustomLocation
-          ? (customCheckin?.placeName ?? t('커스텀 위치', 'Custom location'))
-          : isTourPlace
-            ? (tourDetail!.title)
-            : (place?.displayName ?? t('알 수 없음', 'Unknown'));
-        const location = isCustomLocation
-          ? (customCheckin?.location ?? { lat: 0, lng: 0 })
-          : isTourPlace
-            ? tourDetail!.location
-            : (place?.location?.toJSON() ?? { lat: 0, lng: 0 });
-
-        const checkin: CheckIn = {
+        const location = placeLocation;
+        if (!location) return;
+        let pos: GeolocationPosition;
+        try { pos = await currentPosition(); }
+        catch { flashHint(t('위치 권한을 허용해야 체크인할 수 있어요', 'Allow location access to check in')); return; }
+        const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (distanceM(me, location) > CHECKIN_RADIUS_M + Math.min(pos.coords.accuracy, 100)) {
+          flashHint(t(`이 장소 ${CHECKIN_RADIUS_M}m 안에서만 체크인할 수 있어요`, `Check in within ${CHECKIN_RADIUS_M}m of this place`));
+          return;
+        }
+        await checkIn({
           userId: profile.uid,
           placeId,
-          placeName,
+          placeName: displayName || t('알 수 없음', 'Unknown'),
           location,
           checkInAt: Timestamp.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000)),
@@ -205,8 +212,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
           userBio: profile.bio ?? '',
           userLookingFor: profile.lookingFor ?? '',
           isCustomLocation,
-        };
-        await setDoc(checkinRef, checkin);
+        });
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'checkins');
@@ -270,17 +276,21 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
     }
   };
 
+  // 커스텀 위치는 Google 정보가 없어서 체크인·익명 핀에서 이름과 좌표를 가져옴
+  const customSource = localCheckins[0] ?? placePins[0];
   const displayName = isCustomLocation
-    ? (localCheckins[0]?.placeName ?? t('커스텀 위치', 'Custom location'))
+    ? (customSource?.placeName ?? t('커스텀 위치', 'Custom location'))
     : isTourPlace
       ? (tourDetail?.title ?? '')
       : (place?.displayName ?? '');
 
   const placeLocation: { lat: number; lng: number } | null = isCustomLocation
-    ? (localCheckins[0]?.location ?? null)
+    ? (customSource?.location ?? null)
     : isTourPlace
       ? (tourDetail?.location ?? null)
       : (place?.location?.toJSON() ?? null);
+
+  const hereCount = isCheckedIn ? localCheckins.length : placePins.length;
 
   const flashHint = (msg: string) => {
     setHint(msg);
@@ -415,8 +425,8 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
             <div className="flex items-center justify-between px-1">
               <h3 className="font-bold text-base text-zinc-800 flex items-center gap-2">
                 {t('지금 여기 있는 사람', 'People here now')}
-                {localCheckins.length > 0 && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full text-white font-bold" style={{ background: '#1a2418' }}>{localCheckins.length}</span>
+                {hereCount > 0 && (
+                  <span className="text-[11px] px-2 py-0.5 rounded-full text-white font-bold" style={{ background: '#1a2418' }}>{hereCount}</span>
                 )}
               </h3>
               {profile && canOpenBolt && localCheckins.length > 0 ? (
@@ -439,7 +449,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
               <div className="space-y-2">
                 {localCheckins.map((checkin) => {
                   const isMe = checkin.userId === profile?.uid;
-                  const connState = !isMe && isCheckedIn ? getConnectionState(checkin.userId) : null;
+                  const connState = isMe ? null : getConnectionState(checkin.userId);
                   return (
                     <div
                       key={checkin.userId}
@@ -472,9 +482,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                         )}
                       </div>
                       {!isMe && (
-                        !isCheckedIn ? (
-                          <span className="text-[10px] font-bold text-zinc-400 shrink-0">{t('체크인 후', 'Check in first')}</span>
-                        ) : connState?.blocked ? (
+                        connState?.blocked ? (
                           <span className="text-[10px] font-bold text-zinc-400 shrink-0 text-right max-w-[60px] leading-tight">{connState.label}</span>
                         ) : (
                           <button
@@ -494,8 +502,17 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
             ) : (
               <div className="rounded-2xl py-10 flex flex-col items-center justify-center gap-3 border border-white/60 border-dashed" style={{ background: 'rgba(255,255,255,0.30)' }}>
                 <Leaf className="w-10 h-10 text-zinc-200" />
-                <p className="text-zinc-400 font-medium text-sm">{t('아직 아무도 없어요', 'No one here yet')}</p>
-                <p className="text-zinc-400 text-xs text-center px-6">{t('첫 번째로 체크인해서 사람들을 초대해보세요!', 'Be the first to check in and invite others!')}</p>
+                {hereCount > 0 ? (
+                  <>
+                    <p className="text-zinc-500 font-bold text-sm">{t(`${hereCount}명이 여기 있어요`, `${hereCount} here now`)}</p>
+                    <p className="text-zinc-400 text-xs text-center px-6">{t('여기서 체크인하면 누가 있는지 보여요', 'Check in here to see who they are')}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-zinc-400 font-medium text-sm">{t('아직 아무도 없어요', 'No one here yet')}</p>
+                    <p className="text-zinc-400 text-xs text-center px-6">{t('첫 번째로 체크인해서 사람들을 초대해보세요!', 'Be the first to check in and invite others!')}</p>
+                  </>
+                )}
               </div>
             )}
           </div>

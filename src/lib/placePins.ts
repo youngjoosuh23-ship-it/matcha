@@ -1,4 +1,4 @@
-import type { CheckIn, Event, Meetup } from '../types';
+import type { Pin, Event, Meetup } from '../types';
 
 // "이 지역 카페 보기"와 상단 검색에 쓰는 장소 종류 (Places API Table A).
 // 메뉴 구분보다 "앉아서 모일 수 있는 곳"이 기준이라 넓게 잡음.
@@ -17,7 +17,7 @@ export interface PlacePin {
 }
 
 // 세 목록은 이미 "지금 유효한 것"만 거른 상태로 넘길 것
-export function buildPlacePins(checkins: CheckIn[], meetups: Meetup[], bolts: Event[]): PlacePin[] {
+export function buildPlacePins(checkins: Pin[], meetups: Meetup[], bolts: Event[]): PlacePin[] {
   const pins = new Map<string, PlacePin>();
   const pin = (placeId: string, name: string, location: LatLng) => {
     let p = pins.get(placeId);

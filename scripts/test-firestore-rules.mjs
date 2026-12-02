@@ -2,7 +2,7 @@
 //   firebase emulators:exec --only firestore --project demo-matcha "node scripts/test-firestore-rules.mjs"
 import { initializeApp } from 'firebase/app';
 import {
-  getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, updateDoc, deleteDoc, writeBatch,
+  getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, writeBatch,
   arrayUnion, arrayRemove, deleteField, increment, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 
@@ -78,10 +78,19 @@ await deny('비호스트 삭제', deleteDoc(doc(bob, 'meetups', 'm1')));
 await allow('호스트 삭제', deleteDoc(doc(alice, 'meetups', 'm1')));
 
 // ── 번개(events) ──
-const checkIn = (db, uid, placeId, expMs = H) => setDoc(doc(db, 'checkins', uid), {
-  userId: uid, placeId, placeName: placeId, location: { lat: 37.5, lng: 127 },
-  checkInAt: serverTimestamp(), expiresAt: at(expMs), userName: uid, userPhoto: '', userStyle: 'light', userTags: [],
-});
+// 체크인 + 익명 핀을 한 batch로 (앱의 presence.checkIn과 같은 방식)
+const pinOf = {};
+let pinSeq = 0;
+const checkIn = (db, uid, placeId, expMs = H, extra = {}, pinPlace = placeId) => {
+  const exp = at(expMs), pinId = pinOf[uid] = `pin${++pinSeq}`;
+  const b = writeBatch(db);
+  b.set(doc(db, 'checkins', uid), {
+    userId: uid, placeId, placeName: placeId, location: { lat: 37.5, lng: 127 },
+    checkInAt: serverTimestamp(), expiresAt: exp, userName: uid, userPhoto: '', userStyle: 'light', userTags: [], pinId, ...extra,
+  });
+  b.set(doc(db, 'pins', pinId), { placeId: pinPlace, placeName: placeId, location: { lat: 37.5, lng: 127 }, expiresAt: exp });
+  return b.commit();
+};
 const event = (uid, over = {}) => ({
   creatorId: uid, creatorName: uid, creatorPhoto: '', title: '번개', description: '', location: { lat: 37.5, lng: 127 },
   locationName: '카페', placeId: 'P1', radiusKm: 1, startAt: at(0), endAt: at(2 * H),
@@ -94,10 +103,12 @@ await deny('체크인 안 하고 번개 열기', setDoc(doc(alice, 'events', 'b0
 await allow('alice P1 체크인', checkIn(alice, 'alice', 'P1'));
 await allow('carol OTHER 체크인', checkIn(carol, 'carol', 'OTHER'));
 await allow('dave LEGACY 체크인', checkIn(dave, 'dave', 'LEGACY'));
-await allow('찾는 것 포함 체크인', setDoc(doc(erin, 'checkins', 'erin'), {
-  userId: 'erin', placeId: 'P2', placeName: 'P2', location: { lat: 37.5, lng: 127 }, checkInAt: serverTimestamp(),
-  expiresAt: at(H), userName: '익명 erin', userPhoto: '', userStyle: 'light', userTags: [], userLookingFor: '클라이언트',
+await allow('찾는 것 포함 체크인', checkIn(erin, 'erin', 'P2', H, { userName: '익명 erin', userLookingFor: '클라이언트' }));
+await deny('핀 없이 체크인', setDoc(doc(dave, 'checkins', 'dave'), {
+  userId: 'dave', placeId: 'P5', placeName: 'P5', location: { lat: 37.5, lng: 127 }, checkInAt: serverTimestamp(),
+  expiresAt: at(H), userName: 'dave', userPhoto: '', userStyle: 'light', userTags: [],
 }));
+await deny('체크인과 다른 장소의 핀', checkIn(dave, 'dave', 'P5', H, {}, 'P6'));
 await deny('체크인 2시간 (영구 체크인 차단)', checkIn(erin, 'erin', 'P2', 2 * H));
 await deny('다른 장소에서 번개 열기', setDoc(doc(alice, 'events', 'b0'), event('alice', { placeId: 'P9' })));
 await deny('번개 종료 26시간 뒤', setDoc(doc(alice, 'events', 'b0'), event('alice', { endAt: at(26 * H) })));
@@ -113,6 +124,31 @@ await deny('bob이 carol 추가', boltJoin(bob, 'b1', 'carol'));
 await allow('bob 번개 나가기', boltLeave(bob, 'b1', 'bob'));
 await allow('erin 만료된 체크인', checkIn(erin, 'erin', 'P1', -60e3));
 await deny('체크인 만료된 erin 참가', boltJoin(erin, 'b1', 'erin'));
+
+// ── 체크인 공개 범위 · 익명 핀 ── (지금: alice·bob P1, carol OTHER, erin P1 만료)
+const listAt = (db, placeId) => getDocs(query(collection(db, 'checkins'), where('placeId', '==', placeId)));
+await allow('같은 장소 체크인 목록', listAt(bob, 'P1'));
+await deny('다른 장소에서 P1 목록 보기', listAt(carol, 'P1'));
+await deny('만료된 체크인으로 목록 보기', listAt(erin, 'P1'));
+await deny('전체 체크인 목록', getDocs(collection(bob, 'checkins')));
+await allow('같은 장소 사람 체크인 읽기', getDoc(doc(bob, 'checkins', 'alice')));
+await deny('다른 장소 사람 체크인 읽기', getDoc(doc(carol, 'checkins', 'alice')));
+await allow('익명 핀은 누구나 읽기', getDocs(collection(carol, 'pins')));
+await deny('핀 수정', updateDoc(doc(carol, 'pins', pinOf.alice), { placeId: 'X' }));
+await deny('남의 핀 삭제', deleteDoc(doc(carol, 'pins', pinOf.alice)));
+await deny('남의 이름으로 핀 생성', setDoc(doc(carol, 'pins', 'fake'), { placeId: 'P1', placeName: 'P1', location: { lat: 0, lng: 0 }, expiresAt: at(H) }));
+
+// ── 커피챗 신청: 같은 장소 체크인끼리만 ──
+const req = (from, to, placeId = 'P1') => ({ fromUserId: from, toUserId: to, placeId, status: 'pending', expiresAt: at(30 * 60e3) });
+await deny('다른 장소에서 원격 신청', setDoc(doc(carol, 'chat_requests', 'rx1'), req('carol', 'alice')));
+await deny('다른 장소 사람에게 신청', setDoc(doc(bob, 'chat_requests', 'rx2'), req('bob', 'carol')));
+await deny('나에게 신청', setDoc(doc(bob, 'chat_requests', 'rx3'), req('bob', 'bob')));
+await deny('처음부터 수락 상태로 신청', setDoc(doc(bob, 'chat_requests', 'rx4'), { ...req('bob', 'alice'), status: 'accepted' }));
+await allow('같은 장소 사람에게 신청', setDoc(doc(bob, 'chat_requests', 'rx5'), req('bob', 'alice')));
+await deny('보낸 사람이 수락', updateDoc(doc(bob, 'chat_requests', 'rx5'), { status: 'accepted' }));
+await deny('받는 사람 바꾸기', updateDoc(doc(alice, 'chat_requests', 'rx5'), { toUserId: 'carol' }));
+await allow('받은 사람이 거절', updateDoc(doc(alice, 'chat_requests', 'rx5'), { status: 'declined' }));
+await deny('거절 후 다시 수락', updateDoc(doc(alice, 'chat_requests', 'rx5'), { status: 'accepted' }));
 await allow('연 사람이 제목 수정', updateDoc(doc(alice, 'events', 'b1'), { title: '번개 2' }));
 await deny('연 사람이 종료 시각 연장', updateDoc(doc(alice, 'events', 'b1'), { endAt: at(48 * H) }));
 await deny('연 사람이 장소 변경', updateDoc(doc(alice, 'events', 'b1'), { placeId: 'P9' }));
@@ -184,7 +220,7 @@ await allow('작성자 삭제', deleteDoc(doc(alice, 'marks', 's2')));
 
 // ── 명함(cards) ──
 const CHAT_EXP = at(D);
-await setDoc(doc(bob, 'chat_requests', 'rq1'), { fromUserId: 'bob', toUserId: 'alice', status: 'pending' });
+await setDoc(doc(bob, 'chat_requests', 'rq1'), req('bob', 'alice'));
 await deny('수락 전 채팅방 생성', setDoc(doc(alice, 'chats', 'cc1'), { participants: ['bob', 'alice'], requestId: 'rq1' }));
 await updateDoc(doc(alice, 'chat_requests', 'rq1'), { status: 'accepted' });
 await deny('요청 없이 가짜 채팅방', setDoc(doc(carol, 'chats', 'cf'), { participants: ['carol', 'bob'], requestId: 'nope' }));

@@ -3,13 +3,13 @@ import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { X, Zap, MapPin, Leaf, History, Flame } from 'lucide-react';
 import Sheet from './Sheet';
 import { fetchTourDetail } from '../lib/tourapi';
-import type { CheckIn, PlaceStat, Mark } from '../types';
+import type { Pin, PlaceStat, Mark } from '../types';
 import { cn } from '../lib/utils';
 import { cardBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
 
 interface HotplPanelProps {
-  checkinsByPlace: Record<string, CheckIn[]>;
+  checkinsByPlace: Record<string, Pin[]>; // 익명 핀 (누군지 없음, 인원 수만)
   recentPlaceStats: PlaceStat[];
   marks: Mark[];
   mapCenter: { lat: number; lng: number } | null;
@@ -189,25 +189,6 @@ export default function HotplPanel({ checkinsByPlace, recentPlaceStats, marks, m
                     <span className="text-[10px] font-bold text-zinc-500 mt-1 inline-block">
                       {t(`${place.checkins.length}명 활동 중`, `${place.checkins.length} active`)}
                     </span>
-                  </div>
-                  <div className="flex -space-x-2 shrink-0">
-                    {place.checkins.slice(0, 3).map((c, j) => (
-                      <img
-                        key={j}
-                        src={c.userPhoto}
-                        className="w-9 h-9 rounded-full border-2 object-cover shadow-sm"
-                        style={{ borderColor: 'rgba(255,255,255,0.7)' }}
-                        referrerPolicy="no-referrer"
-                      />
-                    ))}
-                    {place.checkins.length > 3 && (
-                      <div
-                        className="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-zinc-500 shadow-sm border-2"
-                        style={{ background: 'rgba(255,255,255,0.65)', borderColor: 'rgba(255,255,255,0.8)' }}
-                      >
-                        +{place.checkins.length - 3}
-                      </div>
-                    )}
                   </div>
                 </button>
               ))
