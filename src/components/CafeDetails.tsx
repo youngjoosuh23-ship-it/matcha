@@ -19,6 +19,7 @@ import CreateEventModal from './CreateEventModal';
 import CreateMeetupModal from './CreateMeetupModal';
 import MeetupPanel from './MeetupPanel';
 import EventPanel from './EventPanel';
+import { publicName, publicPhoto } from '../lib/identity';
 
 interface CafeDetailsProps {
   placeId: string;
@@ -196,12 +197,13 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
           location,
           checkInAt: Timestamp.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000)),
-          userName: profile.displayName,
-          userPhoto: profile.photoURL,
+          userName: publicName(profile),
+          userPhoto: publicPhoto(profile),
           userStyle: profile.chatStyle,
           userTags: profile.professionalTags,
           userField: profile.field ?? '',
           userBio: profile.bio ?? '',
+          userLookingFor: profile.lookingFor ?? '',
           isCustomLocation,
         };
         await setDoc(checkinRef, checkin);
@@ -218,7 +220,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
     setCreatingRoom(true);
     try {
       const pName = displayName || place?.formattedAddress?.split(',')[0] || t('이름 없는 장소', 'Unnamed place');
-      await createOpenRoom(placeId, pName, profile.uid, profile.displayName, profile.photoURL, roomDesc.trim() || undefined);
+      await createOpenRoom(placeId, pName, profile.uid, publicName(profile), publicPhoto(profile), roomDesc.trim() || undefined);
       setShowRoomForm(false);
       setRoomDesc('');
       setActiveRoom({
@@ -227,11 +229,11 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
         placeName: pName,
         description: roomDesc.trim() || undefined,
         creatorId: profile.uid,
-        creatorName: profile.displayName,
-        creatorPhoto: profile.photoURL,
+        creatorName: publicName(profile),
+        creatorPhoto: publicPhoto(profile),
         members: [profile.uid],
-        memberNames: { [profile.uid]: profile.displayName },
-        memberPhotos: { [profile.uid]: profile.photoURL },
+        memberNames: { [profile.uid]: publicName(profile) },
+        memberPhotos: { [profile.uid]: publicPhoto(profile) },
         createdAt: null,
       });
     } catch (e) {
@@ -246,7 +248,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
     if (!(room.members ?? []).includes(profile.uid)) {
       setJoiningRoomId(room.id);
       try {
-        await joinOpenRoom(room.id, profile.uid, profile.displayName, profile.photoURL);
+        await joinOpenRoom(room.id, profile.uid, publicName(profile), publicPhoto(profile));
       } catch (e) {
         console.error('join open room error:', e);
         setJoiningRoomId(null);
@@ -458,6 +460,9 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                           )}
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-zinc-500" style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid rgba(0,0,0,0.06)' }}>{getStyleLabel(checkin.userStyle)}</span>
                         </div>
+                        {checkin.userLookingFor && (
+                          <p className="text-[11px] font-bold text-[#2d5a1b] mt-0.5 truncate">{t('찾는 것', 'Looking for')}: {checkin.userLookingFor}</p>
+                        )}
                         {checkin.userBio && (
                           <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{checkin.userBio}</p>
                         )}
@@ -831,6 +836,9 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                   </div>
                 </div>
               </div>
+              {viewingProfile.userLookingFor && (
+                <p className="text-sm font-bold text-[#2d5a1b]">{t('찾는 것', 'Looking for')}: {viewingProfile.userLookingFor}</p>
+              )}
               {viewingProfile.userTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {viewingProfile.userTags.map(tag => (

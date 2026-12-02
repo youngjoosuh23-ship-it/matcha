@@ -33,7 +33,7 @@ service cloud.firestore {
         return d.userId == userId
           && d.keys().hasOnly([
             'userId', 'placeId', 'placeName', 'location', 'checkInAt', 'expiresAt',
-            'userName', 'userPhoto', 'userStyle', 'userTags', 'userField', 'userBio', 'isCustomLocation'
+            'userName', 'userPhoto', 'userStyle', 'userTags', 'userField', 'userBio', 'userLookingFor', 'isCustomLocation'
           ])
           && d.expiresAt is timestamp
           && d.expiresAt <= request.time + duration.value(65, 'm'); // 1h TTL + buffer, blocks permanent check-ins

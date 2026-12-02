@@ -5,6 +5,7 @@ import { createEvent } from '../lib/firebase';
 import type { UserProfile } from '../types';
 import { inputStyle } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
+import { publicName, publicPhoto } from '../lib/identity';
 
 interface CreateEventModalProps {
   myProfile: UserProfile;
@@ -50,7 +51,7 @@ export default function CreateEventModal({ myProfile, userLocation, fixedLocatio
     setError(null);
     try {
       const id = await createEvent(
-        myProfile.uid, myProfile.displayName, myProfile.photoURL,
+        myProfile.uid, publicName(myProfile), publicPhoto(myProfile),
         title.trim(), description.trim(), loc,
         locationName.trim() || t('내 현재 위치', 'My current location'),
         1, durationHours, placeId,   // 반경은 쓰지 않음 (번개는 장소 체크인 기준)

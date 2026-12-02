@@ -4,8 +4,14 @@ import {
 } from 'firebase/firestore';
 import { db } from './config';
 import type { Meetup, MeetupCategory, UserProfile } from '../../types';
+import { publicName, publicPhoto } from '../identity';
 
 const DAY_MS = 86400 * 1000;
+
+// 참가 예정자 미리보기: 닉네임·직군·찾는 것만 (실명·사진 없음)
+const participantCard = (p: UserProfile) => ({
+  name: publicName(p), photo: publicPhoto(p), field: p.field ?? '', lookingFor: p.lookingFor ?? '',
+});
 // Google 좌표 캐시 30일 제한: startAt ≤ 생성+28일, 진행 ≤ 12시간, TTL 삭제(purgeAt) ≤ 생성+29일
 // (TTL 실제 삭제는 최대 24시간 지연 → 30일 안에 삭제됨). 규칙(firestore.rules)과 같은 값.
 export const MEETUP_MAX_START_DAYS = 28;
@@ -27,8 +33,8 @@ export interface NewMeetup {
 export const createMeetup = async (host: UserProfile, m: NewMeetup): Promise<string> => {
   const ref = await addDoc(collection(db, 'meetups'), {
     hostId: host.uid,
-    hostName: host.displayName,
-    hostPhoto: host.photoURL,
+    hostName: publicName(host),
+    hostPhoto: publicPhoto(host),
     placeId: m.placeId,
     placeName: m.placeName,
     location: m.location,
@@ -39,7 +45,7 @@ export const createMeetup = async (host: UserProfile, m: NewMeetup): Promise<str
     endAt: Timestamp.fromDate(new Date(m.startAt.getTime() + m.durationHours * 3600 * 1000)),
     capacity: m.capacity,
     participantIds: [host.uid],
-    participants: { [host.uid]: { name: host.displayName, photo: host.photoURL } },
+    participants: { [host.uid]: participantCard(host) },
     status: 'open',
     createdAt: serverTimestamp(),
     purgeAt: Timestamp.fromDate(new Date(Date.now() + PURGE_AFTER_MS)),
@@ -51,7 +57,7 @@ export const createMeetup = async (host: UserProfile, m: NewMeetup): Promise<str
 export const joinMeetup = (meetupId: string, me: UserProfile) =>
   updateDoc(doc(db, 'meetups', meetupId), {
     participantIds: arrayUnion(me.uid),
-    [`participants.${me.uid}`]: { name: me.displayName, photo: me.photoURL },
+    [`participants.${me.uid}`]: participantCard(me),
   });
 
 // 본인 취소와 호스트의 강제 제외 모두 이 함수 — 대기 1번은 자동으로 확정으로 올라감

@@ -6,6 +6,7 @@ import type { Event, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg } from '../design/tokens';
 import { useLanguage, type Lang } from '../lib/i18n';
+import { publicName, publicPhoto } from '../lib/identity';
 
 interface EventPanelProps {
   event: Event;
@@ -40,7 +41,7 @@ export default function EventPanel({ event, myProfile, canJoin, fixed = false, o
       if (isAttending) {
         await leaveEvent(event.id, myProfile.uid);
       } else {
-        await joinEvent(event.id, myProfile.uid, myProfile.displayName, myProfile.photoURL);
+        await joinEvent(event.id, myProfile.uid, publicName(myProfile), publicPhoto(myProfile));
       }
     } catch (e) {
       console.error('event join/leave error:', e);

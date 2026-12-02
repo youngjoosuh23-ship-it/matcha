@@ -1,9 +1,13 @@
 // 진행 중인 채팅방을 구독하고, 내 요청이 수락되면 채팅창을 자동으로 연다.
+// 커피챗이 수락된 채팅방에서는 내 실명·사진·링크드인을 공개한다 (요청·체크인에는 닉네임만 있음).
 import { useEffect, useRef, useState } from 'react';
-import { subscribeToChats } from '../lib/firebase';
-import type { Chat, ChatRequest } from '../types';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db, subscribeToChats } from '../lib/firebase';
+import { linkedinUrl } from '../lib/identity';
+import type { Chat, ChatRequest, UserProfile } from '../types';
 
-export function useChats(profileUid: string | undefined, sentRequests: ChatRequest[]) {
+export function useChats(profile: UserProfile | null, sentRequests: ChatRequest[]) {
+  const profileUid = profile?.uid;
   const [activeChats, setActiveChats] = useState<Chat[]>([]);
   const [openChat, setOpenChat] = useState<Chat | null>(null);
   const pendingRequestIdsRef = useRef<Set<string>>(new Set());
@@ -13,6 +17,21 @@ export function useChats(profileUid: string | undefined, sentRequests: ChatReque
     if (!profileUid) return;
     return subscribeToChats(profileUid, setActiveChats);
   }, [profileUid]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const link = linkedinUrl(profile.linkedin);
+    for (const chat of activeChats) {
+      if (chat.participantNames?.[profile.uid] === profile.displayName
+        && chat.participantPhotos?.[profile.uid] === profile.photoURL
+        && (chat.participantLinks?.[profile.uid] ?? '') === link) continue;
+      updateDoc(doc(db, 'chats', chat.id), {
+        [`participantNames.${profile.uid}`]: profile.displayName,
+        [`participantPhotos.${profile.uid}`]: profile.photoURL,
+        [`participantLinks.${profile.uid}`]: link,
+      }).catch((e) => console.error('reveal name:', e));
+    }
+  }, [activeChats, profile]);
 
   // 보낸 요청 중 pending인 것들의 ID 추적 (수락됐을 때 자동 오픈용)
   useEffect(() => {

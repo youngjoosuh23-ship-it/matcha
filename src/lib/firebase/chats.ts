@@ -50,3 +50,15 @@ export const subscribeToMessages = (
     callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Message)));
   }, (err) => console.error('subscribeToMessages:', err));
 };
+
+// 커피챗이 끝난 뒤 한 번: 다시 만나고 싶어요 / 신고. 창업자가 콘솔에서 검토 (isReview=false라 당사자만 읽음)
+export const sendChatFeedback = (chat: Chat, fromUserId: string, kind: 'recommend' | 'report', note = '') =>
+  addDoc(collection(db, 'feedback'), {
+    fromUserId,
+    toUserId: chat.participants.find(p => p !== fromUserId) ?? '',
+    chatId: chat.id,
+    kind,
+    note: note.slice(0, 500),
+    isReview: false,
+    createdAt: Timestamp.now(),
+  });

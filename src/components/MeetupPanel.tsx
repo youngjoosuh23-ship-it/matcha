@@ -99,7 +99,14 @@ export default function MeetupPanel({ meetup, myProfile, onClose }: MeetupPanelP
         {p?.photo
           ? <img src={p.photo} className="w-8 h-8 rounded-full object-cover border-2 border-white shrink-0" referrerPolicy="no-referrer" />
           : <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.06)' }}><Users className="w-4 h-4 text-zinc-400" /></div>}
-        <span className="text-sm font-bold text-zinc-800 truncate flex-1">{p?.name || t('익명', 'Anonymous')}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-zinc-800 truncate">{p?.name || t('익명', 'Anonymous')}</p>
+          {(p?.field || p?.lookingFor) && (
+            <p className="text-[11px] text-zinc-500 truncate">
+              {[p.field, p.lookingFor && `${t('찾는 것', 'Looking for')}: ${p.lookingFor}`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </div>
         {uid === meetup.hostId && (
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white shrink-0" style={{ background: '#1a2418' }}>{t('호스트', 'Host')}</span>
         )}

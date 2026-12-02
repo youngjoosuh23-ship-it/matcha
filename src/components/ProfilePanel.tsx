@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg, inputStyle } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
+import { publicName, publicPhoto, linkedinUrl } from '../lib/identity';
 
 interface ProfilePanelProps {
   profile: UserProfile;
@@ -123,12 +124,13 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
       const checkinSnap = await getDoc(checkinRef);
       if (checkinSnap.exists()) {
         await updateDoc(checkinRef, {
-          userName: edited.displayName,
-          userPhoto: edited.photoURL,
+          userName: publicName(edited),
+          userPhoto: publicPhoto(edited),
           userStyle: edited.chatStyle,
           userTags: edited.professionalTags,
           userField: edited.field ?? '',
           userBio: edited.bio ?? '',
+          userLookingFor: edited.lookingFor ?? '',
         });
       }
 
@@ -270,6 +272,49 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
                     className="w-full text-sm text-zinc-500 placeholder:text-zinc-300 outline-none resize-none text-center bg-transparent transition-colors"
                   />
                 </div>
+              </div>
+
+              {/* Public identity — 체크인·모임에는 닉네임만, 실명·사진은 커피챗 수락 상대에게만 */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-zinc-400">{t('닉네임 (다른 사람에게 보이는 이름)', 'Nickname (shown to others)')}</label>
+                <input
+                  type="text"
+                  value={edited.nickname ?? ''}
+                  maxLength={20}
+                  onChange={(e) => setEdited({ ...edited, nickname: e.target.value })}
+                  placeholder={t('예: 연남동 디자이너', 'e.g. Yeonnam designer')}
+                  className="w-full px-4 py-3 rounded-2xl text-sm outline-none"
+                  style={inputStyle}
+                />
+                <p className="text-[11px] text-zinc-400 leading-snug">
+                  {t('실명과 사진은 커피챗을 수락한 상대에게만 보여요.', 'Your real name and photo are shown only to people whose coffee chat you accept.')}
+                </p>
+                <label className="text-xs font-bold text-zinc-400 block pt-1">{t('찾는 것', 'Looking for')}</label>
+                <input
+                  type="text"
+                  value={edited.lookingFor ?? ''}
+                  maxLength={40}
+                  onChange={(e) => setEdited({ ...edited, lookingFor: e.target.value })}
+                  placeholder={t('예: 클라이언트, 공동창업자, 디자인 피드백', 'e.g. clients, co-founder, design feedback')}
+                  className="w-full px-4 py-3 rounded-2xl text-sm outline-none"
+                  style={inputStyle}
+                />
+                <label className="text-xs font-bold text-zinc-400 block pt-1">{t('링크드인 (선택)', 'LinkedIn (optional)')}</label>
+                <input
+                  type="url"
+                  value={edited.linkedin ?? ''}
+                  maxLength={200}
+                  onChange={(e) => setEdited({ ...edited, linkedin: e.target.value })}
+                  placeholder="linkedin.com/in/..."
+                  className="w-full px-4 py-3 rounded-2xl text-sm outline-none"
+                  style={inputStyle}
+                />
+                {edited.linkedin && !linkedinUrl(edited.linkedin) && (
+                  <p className="text-[11px] text-red-500">{t('링크드인 주소만 넣을 수 있어요.', 'Only LinkedIn links are allowed.')}</p>
+                )}
+                <p className="text-[11px] text-zinc-400 leading-snug">
+                  {t('링크드인도 커피챗을 수락한 상대에게만 보여요.', 'Also shown only to people whose coffee chat you accept.')}
+                </p>
               </div>
 
               {/* Field */}

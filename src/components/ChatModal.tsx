@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { subscribeToMessages, sendMessage, uploadChatImage } from '../lib/firebase';
 import type { Chat, Message, UserProfile } from '../types';
 import { cn } from '../lib/utils';
+import { linkedinUrl } from '../lib/identity';
 import EmojiPicker from './EmojiPicker';
 import { fullscreenBg, chatBarBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
@@ -46,6 +47,7 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
   const otherId = chat.participants.find(p => p !== myProfile.uid) ?? '';
   const otherName = chat.participantNames[otherId] ?? t('상대방', 'Partner');
   const otherPhoto = chat.participantPhotos[otherId] ?? '';
+  const otherLink = linkedinUrl(chat.participantLinks?.[otherId]);
 
   useEffect(() => {
     const unsub = subscribeToMessages(chat.id, setMessages);
@@ -124,6 +126,12 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
           </div>
         )}
         <p className="flex-1 font-bold text-zinc-800 text-base truncate">{otherName}</p>
+        {otherLink && (
+          <a href={otherLink} target="_blank" rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-lg text-xs font-bold text-white shrink-0" style={{ background: '#0a66c2' }}>
+            LinkedIn
+          </a>
+        )}
         <button
           onClick={() => fileInputRef.current?.click()}
           className="p-2 rounded-xl transition-colors text-zinc-500 hover:text-zinc-700 shrink-0"

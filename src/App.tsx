@@ -18,6 +18,7 @@ import RequestsPanel from './components/RequestsPanel';
 import ChatsPanel from './components/ChatsPanel';
 import ChatModal from './components/ChatModal';
 import OpenChatModal from './components/OpenChatModal';
+import ChatFeedbackSheet from './components/ChatFeedbackSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import IntroModal from './components/IntroModal';
 import PolicyModal, { type PolicyType } from './components/PolicyModal';
@@ -29,9 +30,10 @@ export default function App() {
   const { lang, toggleLang } = useLanguage();
   const { user, profile, setProfile, loading } = useAuth();
   const { incomingRequests, sentRequests } = useRequests(profile?.uid);
-  const { activeChats, openChat, setOpenChat } = useChats(profile?.uid, sentRequests);
+  const { activeChats, openChat, setOpenChat } = useChats(profile, sentRequests);
   const [myOpenRooms, setMyOpenRooms] = useState<OpenRoom[]>([]);
   const [activeOpenRoomId, setActiveOpenRoomId] = useState<string | null>(null);
+  const [feedbackChat, setFeedbackChat] = useState<Chat | null>(null);
 
   useEffect(() => {
     if (!profile?.uid) return;
@@ -141,6 +143,7 @@ export default function App() {
   const handleEndChat = async (chat: Chat) => {
     try { await endChat(chat.id); } catch (e) { console.error(e); }
     if (openChat?.id === chat.id) setOpenChat(null);
+    setFeedbackChat(chat);
   };
 
   const handleLeaveOpenRoom = async (room: OpenRoom) => {
@@ -382,6 +385,12 @@ export default function App() {
                 onLeave={() => setActiveOpenRoomId(null)}
               />
             </ErrorBoundary>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {feedbackChat && profile && (
+            <ChatFeedbackSheet chat={feedbackChat} myUid={profile.uid} onClose={() => setFeedbackChat(null)} />
           )}
         </AnimatePresence>
 

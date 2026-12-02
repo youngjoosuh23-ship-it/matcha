@@ -94,6 +94,11 @@ await deny('체크인 안 하고 번개 열기', setDoc(doc(alice, 'events', 'b0
 await allow('alice P1 체크인', checkIn(alice, 'alice', 'P1'));
 await allow('carol OTHER 체크인', checkIn(carol, 'carol', 'OTHER'));
 await allow('dave LEGACY 체크인', checkIn(dave, 'dave', 'LEGACY'));
+await allow('찾는 것 포함 체크인', setDoc(doc(erin, 'checkins', 'erin'), {
+  userId: 'erin', placeId: 'P2', placeName: 'P2', location: { lat: 37.5, lng: 127 }, checkInAt: serverTimestamp(),
+  expiresAt: at(H), userName: '익명 erin', userPhoto: '', userStyle: 'light', userTags: [], userLookingFor: '클라이언트',
+}));
+await deny('체크인 2시간 (영구 체크인 차단)', checkIn(erin, 'erin', 'P2', 2 * H));
 await deny('다른 장소에서 번개 열기', setDoc(doc(alice, 'events', 'b0'), event('alice', { placeId: 'P9' })));
 await deny('번개 종료 26시간 뒤', setDoc(doc(alice, 'events', 'b0'), event('alice', { endAt: at(26 * H) })));
 await deny('장소 없는 번개', setDoc(doc(alice, 'events', 'b0'), (({ placeId, ...rest }) => rest)(event('alice'))));

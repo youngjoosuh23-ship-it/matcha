@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 import EmojiPicker from './EmojiPicker';
 import { fullscreenBg, chatBarBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
+import { publicName, publicPhoto } from '../lib/identity';
 
 interface OpenChatModalProps {
   room: OpenRoom;
@@ -51,7 +52,7 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
         imageUrl = await uploadOpenRoomImage(room.id, preview.file);
         setUploading(false);
       }
-      await sendOpenMessage(room.id, myProfile.uid, myProfile.displayName, myProfile.photoURL, msg, imageUrl);
+      await sendOpenMessage(room.id, myProfile.uid, publicName(myProfile), publicPhoto(myProfile), msg, imageUrl);
     } catch (e) {
       console.error('send error:', e);
     } finally {

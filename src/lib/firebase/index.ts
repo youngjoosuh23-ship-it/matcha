@@ -1,7 +1,7 @@
 export { db, auth } from './config';
 export { signInWithGoogle } from './auth';
 export { sendChatRequest, respondToRequest, subscribeToIncomingRequests, subscribeToSentRequests, deleteChatRequest } from './requests';
-export { fetchChatById, sendMessage, endChat, subscribeToChats, subscribeToMessages } from './chats';
+export { fetchChatById, sendMessage, endChat, sendChatFeedback, subscribeToChats, subscribeToMessages } from './chats';
 export { uploadChatImage, uploadOpenRoomImage } from './storage';
 export { makeRoomId, createOpenRoom, joinOpenRoom, leaveOpenRoom, sendOpenMessage, subscribeToOpenRoomsByPlace, subscribeToOpenMessages, subscribeToOpenRoomsForUser } from './openRooms';
 export { createEvent, joinEvent, leaveEvent, deleteEvent, subscribeToActiveEvents, subscribeToEventsByPlace, subscribeToRecentPlaceStats } from './events';

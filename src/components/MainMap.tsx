@@ -40,6 +40,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import Sheet from './Sheet';
 import { useLanguage } from '../lib/i18n';
 import { formatMeetupTime } from '../lib/utils';
+import { publicName, publicPhoto } from '../lib/identity';
 
 // 내 마킹을 만든 순서대로 점선으로 잇는다 (2개 이상일 때)
 function MarkRoute({ path }: { path: { lat: number; lng: number }[] }) {
@@ -293,11 +294,12 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
           location,
           checkInAt: Timestamp.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000)),
-          userName: profile.displayName,
-          userPhoto: profile.photoURL,
+          userName: publicName(profile),
+          userPhoto: publicPhoto(profile),
           userStyle: profile.chatStyle,
           userTags: profile.professionalTags,
           userField: profile.field ?? '',
+          userLookingFor: profile.lookingFor ?? '',
           isCustomLocation: true,
         };
         await setDoc(doc(db, 'checkins', profile.uid), checkin);

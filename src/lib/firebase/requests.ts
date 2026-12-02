@@ -1,6 +1,7 @@
 import { collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, where, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
 import type { UserProfile, ChatRequest } from '../../types';
+import { publicName, publicPhoto } from '../identity';
 
 export const sendChatRequest = async (
   from: UserProfile,
@@ -13,8 +14,8 @@ export const sendChatRequest = async (
 ): Promise<string> => {
   const ref = await addDoc(collection(db, 'chat_requests'), {
     fromUserId: from.uid,
-    fromUserName: from.displayName,
-    fromUserPhoto: from.photoURL,
+    fromUserName: publicName(from),
+    fromUserPhoto: publicPhoto(from),
     toUserId,
     toUserName,
     toUserPhoto,
@@ -45,7 +46,7 @@ export const respondToRequest = async (
       expiresAt: Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000)),
       participantNames: {
         [request.fromUserId]: request.fromUserName,
-        [request.toUserId]: myProfile.displayName,
+        [request.toUserId]: myProfile.displayName, // 수락한 쪽 실명 공개. 요청한 쪽은 useChats가 채움
       },
       participantPhotos: {
         [request.fromUserId]: request.fromUserPhoto,
