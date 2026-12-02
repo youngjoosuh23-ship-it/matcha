@@ -29,12 +29,33 @@ service cloud.firestore {
     function str(v, max) {
       return v is string && v.size() <= max;
     }
+    // 좌표: lat·lng 숫자만 (다른 키에 큰 값을 넣어 문서·지도 목록 채우기 차단)
+    function latLng(v) {
+      return v is map && v.keys().hasOnly(['lat', 'lng']) && v.lat is number && v.lng is number;
+    }
+    // 태그: 10개 이하, 각 30자 이하 문자열 (ProfilePanel 커스텀 태그 maxLength와 같은 값). 규칙은 반복문이 없어 펼쳐 쓴다
+    function tags(v) {
+      return v is list && v.size() <= 10
+        && (v.size() <= 0 || str(v[0], 30)) && (v.size() <= 1 || str(v[1], 30))
+        && (v.size() <= 2 || str(v[2], 30)) && (v.size() <= 3 || str(v[3], 30))
+        && (v.size() <= 4 || str(v[4], 30)) && (v.size() <= 5 || str(v[5], 30))
+        && (v.size() <= 6 || str(v[6], 30)) && (v.size() <= 7 || str(v[7], 30))
+        && (v.size() <= 8 || str(v[8], 30)) && (v.size() <= 9 || str(v[9], 30));
+    }
     // 사진: 비움 | 앱이 만든 data: 이미지 | 구글 프로필 사진만. 외부 주소는 막는다
     // (남의 서버 이미지를 띄우면 보는 사람의 IP·접속 시각이 그 서버로 샌다)
     function pic(v, max) {
       return str(v, max) && (v == ''
         || v.matches('data:image/(jpeg|svg[+]xml)[;,].*')
         || v.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'));
+    }
+    // 목록(번개 참가자·오픈채팅 멤버)에서 바뀐 것은 나 하나뿐: 그대로 | 끝에 한 번 추가(arrayUnion) | 빠짐(arrayRemove).
+    // 같은 uid를 여러 번 넣어 인원을 부풀리거나 문서를 1MB까지 채워 참가를 막는 것을 차단
+    function selfJoinedOrLeft(before, after) {
+      let me = request.auth.uid;
+      return after == before
+        || (!(me in before) && after == before.concat([me]))
+        || (after == before.removeAll([me]) && after.size() == before.size() - 1);
     }
     function myPic(field, max) {
       return pic(request.resource.data.get(field, {}).get(request.auth.uid, ''), max);
@@ -101,11 +122,11 @@ service cloud.firestore {
           ])
           && isValidId(d.placeId)
           && str(d.placeName, 100)
-          && d.location.lat is number && d.location.lng is number
+          && latLng(d.location)
           && d.checkInAt is timestamp
           && str(d.userName, 100) && pic(d.userPhoto, 2000)
           && d.userStyle in ['quiet', 'light', 'business', 'language', 'friendly']
-          && d.userTags is list && d.userTags.size() <= 10
+          && tags(d.userTags)
           && str(d.userField, 60) && str(d.get('userBio', ''), 300) && str(d.userLookingFor, 60)
           && d.get('isCustomLocation', false) is bool
           && d.expiresAt is timestamp
@@ -128,7 +149,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly(['placeId', 'placeName', 'location', 'expiresAt'])
         && request.resource.data.placeName is string && request.resource.data.placeName.size() <= 100
-        && request.resource.data.location is map
+        && latLng(request.resource.data.location)
         && getAfter(myCheckinPath()).data.pinId == pinId
         && getAfter(myCheckinPath()).data.placeId == request.resource.data.placeId
         && getAfter(myCheckinPath()).data.expiresAt == request.resource.data.expiresAt;
@@ -194,6 +215,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return d.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt', 'endedAt', 'participantNames', 'participantPhotos', 'participantLinks'])
           && d.get('lastMessage', '') is string && d.get('lastMessage', '').size() <= 2000
+          && d.get('lastMessageAt', request.time) is timestamp && d.get('endedAt', request.time) is timestamp
           && onlyMine('participantNames') && onlyMine('participantPhotos') && onlyMine('participantLinks')
           && mine('participantNames', 100) && myPic('participantPhotos', 100000) && mine('participantLinks', 200);
       }
@@ -220,12 +242,6 @@ service cloud.firestore {
     // 열기·참가는 그 장소에 체크인한 사람만. 장소와 시각은 생성 후 변경 불가.
     // 종료 ≤ 25시간 뒤로 제한 → endAt TTL로 Google 좌표·장소명이 하루 안에 지워짐.
     match /events/{eventId} {
-      // Non-creators may only add/remove themselves from the attendee list, never another uid
-      function selfOnlyAttendeeChange() {
-        let added = request.resource.data.attendees.removeAll(resource.data.attendees);
-        let removed = resource.data.attendees.removeAll(request.resource.data.attendees);
-        return added.hasOnly([request.auth.uid]) && removed.hasOnly([request.auth.uid]);
-      }
       function isJoining() {
         return request.resource.data.attendees.removeAll(resource.data.attendees).size() > 0;
       }
@@ -260,7 +276,7 @@ service cloud.firestore {
           && validText(request.resource.data))
         || (request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['attendees', 'attendeeNames', 'attendeePhotos'])
-            && selfOnlyAttendeeChange()
+            && selfJoinedOrLeft(resource.data.attendees, request.resource.data.attendees)
             // 내 이름·사진만 (남의 참가자 이름 바꾸기 차단)
             && onlyMine('attendeeNames') && onlyMine('attendeePhotos')
             && mine('attendeeNames', 100) && myPic('attendeePhotos', 2000)
@@ -289,11 +305,6 @@ service cloud.firestore {
       }
       allow create: if isSignedIn() && isValidNewRoom();
       // 멤버는 자기 참가·이름·사진, 마지막 메시지만 바꿀 수 있다 (남의 멤버십·이름 변경 차단)
-      function selfOnlyMemberChange() {
-        let added = request.resource.data.members.removeAll(resource.data.members);
-        let removed = resource.data.members.removeAll(request.resource.data.members);
-        return added.hasOnly([request.auth.uid]) && removed.hasOnly([request.auth.uid]);
-      }
       // 새로 참여할 때는 그 장소에 체크인해 있어야 한다 (멀리서 들어와 엿보기 차단)
       function joinsFromHere() {
         return request.auth.uid in resource.data.members || liveAt(request.auth.uid, resource.data.placeId);
@@ -303,10 +314,11 @@ service cloud.firestore {
         && joinsFromHere()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['members', 'memberNames', 'memberPhotos', 'lastMessage', 'lastMessageAt'])
-        && selfOnlyMemberChange()
+        && selfJoinedOrLeft(resource.data.members, request.resource.data.members)
         && onlyMine('memberNames') && onlyMine('memberPhotos')
         && mine('memberNames', 100) && myPic('memberPhotos', 2000)
-        && str(request.resource.data.get('lastMessage', ''), 2000);
+        && str(request.resource.data.get('lastMessage', ''), 2000)
+        && request.resource.data.get('lastMessageAt', request.time) is timestamp;
       // Creator can always delete; last remaining member can delete to clean up empty room
       allow delete: if isSignedIn() && (
         resource.data.creatorId == request.auth.uid ||

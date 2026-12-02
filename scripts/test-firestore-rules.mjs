@@ -85,14 +85,14 @@ await allow('호스트 삭제', deleteDoc(doc(alice, 'meetups', 'm1')));
 // 체크인 + 익명 핀을 한 batch로 (앱의 presence.checkIn과 같은 방식)
 const pinOf = {};
 let pinSeq = 0;
-const checkIn = (db, uid, placeId, expMs = H, extra = {}, pinPlace = placeId) => {
+const checkIn = (db, uid, placeId, expMs = H, extra = {}, pinPlace = placeId, pinExtra = {}) => {
   const exp = at(expMs), pinId = pinOf[uid] = `pin${++pinSeq}`;
   const b = writeBatch(db);
   b.set(doc(db, 'checkins', uid), {
     userId: uid, placeId, placeName: placeId, location: { lat: 37.5, lng: 127 },
     checkInAt: serverTimestamp(), expiresAt: exp, userName: uid, userPhoto: '', userStyle: 'light', userTags: [], userField: '', userLookingFor: '', pinId, ...extra,
   });
-  b.set(doc(db, 'pins', pinId), { placeId: pinPlace, placeName: placeId, location: { lat: 37.5, lng: 127 }, expiresAt: exp });
+  b.set(doc(db, 'pins', pinId), { placeId: pinPlace, placeName: placeId, location: { lat: 37.5, lng: 127 }, expiresAt: exp, ...pinExtra });
   return b.commit();
 };
 const event = (uid, over = {}) => ({
@@ -118,6 +118,13 @@ await deny('체크인 닉네임 101자', checkIn(erin, 'erin', 'P2', H, { userNa
 await deny('체크인 사진에 외부 주소 (IP 추적)', checkIn(erin, 'erin', 'P2', H, { userPhoto: 'https://evil.example/p.gif' }));
 await deny('체크인 소개 301자', checkIn(erin, 'erin', 'P2', H, { userBio: 'x'.repeat(301) }));
 await deny('체크인 태그 11개', checkIn(erin, 'erin', 'P2', H, { userTags: Array(11).fill('t') }));
+await deny('체크인 태그 하나가 30만 자', checkIn(erin, 'erin', 'P2', H, { userTags: ['UX', 'x'.repeat(300000)] }));
+await deny('체크인 10번째 태그 31자', checkIn(erin, 'erin', 'P2', H, { userTags: [...Array(9).fill('t'), 'x'.repeat(31)] }));
+await deny('체크인 태그에 숫자', checkIn(erin, 'erin', 'P2', H, { userTags: [1] }));
+await allow('체크인 태그 10개 × 30자', checkIn(erin, 'erin', 'P2', H, { userTags: Array(10).fill('x'.repeat(30)) }));
+await deny('체크인 좌표에 다른 키', checkIn(erin, 'erin', 'P2', H, { location: { lat: 37.5, lng: 127, blob: 'x'.repeat(1000) } }));
+await deny('체크인 좌표가 숫자 아님', checkIn(erin, 'erin', 'P2', H, { location: { lat: '37.5', lng: 127 } }));
+await deny('핀 좌표에 다른 키 (모든 사람 지도에 내려감)', checkIn(erin, 'erin', 'P2', H, {}, 'P2', { location: { lat: 37.5, lng: 127, blob: 'x'.repeat(1000) } }));
 await deny('체크인 모르는 대화 스타일', checkIn(erin, 'erin', 'P2', H, { userStyle: 'x'.repeat(5000) }));
 await allow('체크인 구글 사진·닉네임 사진', checkIn(erin, 'erin', 'P2', H, { userPhoto: 'data:image/svg+xml;charset=utf-8,%3Csvg%3E' }));
 await deny('다른 장소에서 번개 열기', setDoc(doc(alice, 'events', 'b0'), event('alice', { placeId: 'P9' })));
@@ -129,7 +136,12 @@ await allow('체크인한 장소에서 번개 열기', setDoc(doc(alice, 'events
 await deny('체크인 안 한 bob 참가', boltJoin(bob, 'b1', 'bob'));
 await deny('다른 곳 체크인한 carol 참가', boltJoin(carol, 'b1', 'carol'));
 await allow('bob P1 체크인', checkIn(bob, 'bob', 'P1'));
+// 같은 uid를 여러 번 넣으면 인원 수가 부풀고, 수만 번이면 문서가 1MB에 차서 아무도 참가·나가기를 못 한다
+await deny('번개에 내 uid 500번 넣기 (인원 부풀리기)', updateDoc(doc(bob, 'events', 'b1'), { attendees: ['alice', ...Array(500).fill('bob')], 'attendeeNames.bob': 'bob' }));
 await allow('같은 곳 체크인한 bob 참가', boltJoin(bob, 'b1', 'bob'));
+await deny('참가 중에 내 uid 한 번 더', updateDoc(doc(bob, 'events', 'b1'), { attendees: ['alice', 'bob', 'bob'] }));
+await deny('나가며 남도 빼기', updateDoc(doc(bob, 'events', 'b1'), { attendees: [] }));
+await allow('이미 참가 중에 다시 참가 (목록 그대로)', boltJoin(bob, 'b1', 'bob'));
 await deny('bob이 carol 추가', boltJoin(bob, 'b1', 'carol'));
 await deny('bob이 연 사람 이름 바꾸기', updateDoc(doc(bob, 'events', 'b1'), { 'attendeeNames.alice': '사칭' }));
 await deny('bob이 연 사람 사진 바꾸기', updateDoc(doc(bob, 'events', 'b1'), { 'attendeePhotos.alice': 'https://evil.example/p.gif' }));
@@ -264,6 +276,9 @@ await allow('수락한 사람이 채팅방 생성', setDoc(doc(alice, 'chats', '
 await deny('같은 요청으로 다시 생성 (덮어쓰기)', setDoc(doc(alice, 'chats', 'cc1'), chat({ expiresAt: at(2 * D) })));
 await allow('내 실명 공개', updateDoc(doc(bob, 'chats', 'cc1'), { 'participantNames.bob': 'Bob Lee', 'participantLinks.bob': 'https://linkedin.com/in/bob' }));
 await deny('상대 이름 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { 'participantNames.alice': '사칭' }));
+await deny('채팅 마지막 메시지 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessageAt: 'x'.repeat(1000) }));
+await deny('채팅 종료 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'chats', 'cc1'), { endedAt: 'x'.repeat(1000) }));
+await allow('채팅 마지막 메시지 (앱 sendMessage)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessage: '사진', lastMessageAt: Timestamp.now() }));
 await deny('참가자 끼워 넣기', updateDoc(doc(bob, 'chats', 'cc1'), { participants: ['bob', 'alice', 'carol'] }));
 await deny('요청 ID 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { requestId: 'other' }));
 const msg = (over = {}) => ({ senderId: 'bob', text: 'hi', createdAt: Timestamp.now(), expiresAt: CHAT_EXP, ...over });
@@ -296,12 +311,18 @@ await deny('남의 방 ID로 생성', setDoc(doc(bob, 'openRooms', 'P1_alice'), 
 await deny('체크인 안 한 곳에 오픈채팅방 생성', setDoc(doc(carol, 'openRooms', 'P1_carol'), room('carol')));
 await allow('오픈채팅방 생성', setDoc(doc(alice, 'openRooms', 'P1_alice'), room('alice')));
 await deny('다른 곳에 체크인한 carol 참가', roomJoin(carol, 'carol'));
+await deny('오픈채팅방에 내 uid 500번 넣기 (인원 부풀리기)', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { members: ['alice', ...Array(500).fill('bob')], 'memberNames.bob': 'bob', 'memberPhotos.bob': '' }));
 await allow('같은 곳에 체크인한 bob 참가', roomJoin(bob, 'bob'));
+await deny('멤버가 내 uid 한 번 더', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { members: ['alice', 'bob', 'bob'] }));
+await deny('나가며 방장도 빼기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { members: [] }));
+await allow('이미 멤버인데 다시 참가 (목록 그대로)', roomJoin(bob, 'bob'));
 await deny('참가하며 남도 끼워 넣기', updateDoc(doc(carol, 'openRooms', 'P1_alice'), { members: arrayUnion('carol', 'dave') }));
 await deny('남의 닉네임 바꾸기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { 'memberNames.alice': '사칭' }));
 await deny('남의 사진 바꾸기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { 'memberPhotos.alice': 'https://evil' }));
 await deny('비회원이 이름만 넣기', updateDoc(doc(carol, 'openRooms', 'P1_alice'), { 'memberNames.carol': 'c' }));
 await deny('마지막 메시지 2001자', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: 'x'.repeat(2001) }));
+await deny('오픈채팅 마지막 메시지 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: 'x'.repeat(1000) }));
+await allow('오픈채팅 마지막 메시지 시각', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: Timestamp.now() }));
 await allow('내 닉네임 바꾸기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { 'memberNames.bob': 'Bobby' }));
 await allow('오픈채팅방 나가기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { members: arrayRemove('bob') }));
 const omsg = (over = {}) => ({ senderId: 'alice', senderName: 'alice', senderPhoto: '', text: 'hi', createdAt: Timestamp.now(), expiresAt: at(D), ...over });
@@ -346,6 +367,7 @@ await allow('채팅 상대 신고', setDoc(doc(alice, 'feedback', 'cc1_alice'), 
 await deny('같은 채팅방 재신고 (덮어쓰기)', setDoc(doc(alice, 'feedback', 'cc1_alice'), fb({ note: '또' })));
 await allow('받은 사람 읽기', getDoc(doc(bob, 'feedback', 'cc1_alice')));
 await deny('제3자 읽기', getDoc(doc(carol, 'feedback', 'cc1_alice')));
+await allow('채팅 종료 (앱 endChat)', updateDoc(doc(alice, 'chats', 'cc1'), { endedAt: Timestamp.now() }));
 
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);

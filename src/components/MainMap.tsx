@@ -854,6 +854,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
               <input
                 type="text"
                 value={customPlaceName}
+                maxLength={100}
                 onChange={(e) => setCustomPlaceName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCustomCheckin()}
                 placeholder={t('장소 이름 (예: 연남동 공유오피스)', 'Place name (e.g. a coworking space)')}

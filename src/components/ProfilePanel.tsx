@@ -294,6 +294,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
                   <input
                     type="text"
                     value={edited.displayName}
+                    maxLength={40}
                     onChange={(e) => setEdited({ ...edited, displayName: e.target.value })}
                     className="text-2xl font-bold text-zinc-800 text-center bg-transparent border-b-2 border-transparent hover:border-zinc-300 focus:border-zinc-600 outline-none transition-colors w-full"
                   />
@@ -455,6 +456,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
                     type="text"
                     placeholder={t('커스텀 태그 추가...', 'Add a custom tag...')}
                     value={newTag}
+                    maxLength={30}
                     onChange={(e) => setNewTag(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && addCustomTag()}
                     className="w-full px-4 py-3 rounded-2xl text-sm outline-none text-zinc-800 placeholder:text-zinc-400"

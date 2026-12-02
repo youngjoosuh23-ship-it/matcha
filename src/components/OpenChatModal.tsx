@@ -254,6 +254,7 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
             ref={inputRef}
             type="text"
             value={text}
+            maxLength={2000}
             onChange={(e) => setText(e.target.value)}
             onCompositionStart={() => setIsComposing(true)}
             onCompositionEnd={() => setIsComposing(false)}

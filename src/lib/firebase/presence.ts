@@ -12,7 +12,7 @@ export const checkinProfile = (p: UserProfile) => ({
   userName: publicName(p),
   userPhoto: publicPhoto(p),
   userStyle: p.chatStyle,
-  userTags: (p.professionalTags ?? []).slice(0, 10),
+  userTags: (p.professionalTags ?? []).slice(0, 10).map(tag => tag.slice(0, 30)),
   userField: (p.field ?? '').slice(0, 60),
   userBio: (p.bio ?? '').slice(0, 300),
   userLookingFor: (p.lookingFor ?? '').slice(0, 60),
