@@ -1,7 +1,7 @@
 import {
   doc, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove,
   collection, addDoc, getDocs, onSnapshot, query, where, orderBy,
-  Timestamp,
+  Timestamp, deleteField,
 } from 'firebase/firestore';
 import { db } from './config';
 import type { OpenRoom, OpenMessage } from '../../types';
@@ -96,8 +96,9 @@ export const sendOpenMessage = async (
     createdAt: Timestamp.now(),
     expiresAt: Timestamp.fromMillis(Date.now() + OPEN_MESSAGE_TTL_MS), // TTL 삭제
   });
+  // 방 문서는 로그인한 누구나 읽으므로 본문은 남기지 않는다. 예전 앱이 남긴 lastMessage도 여기서 지운다
   await updateDoc(doc(db, 'openRooms', roomId), {
-    lastMessage: imageUrl ? '사진' : text,
+    lastMessage: deleteField(),
     lastMessageAt: Timestamp.now(),
   });
 };

@@ -324,6 +324,29 @@ await deny('비회원이 이름만 넣기', updateDoc(doc(carol, 'openRooms', 'P
 await deny('마지막 메시지 2001자', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: 'x'.repeat(2001) }));
 await deny('오픈채팅 마지막 메시지 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: 'x'.repeat(1000) }));
 await allow('오픈채팅 마지막 메시지 시각', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: Timestamp.now() }));
+// 방 문서는 로그인한 누구나 읽는다 (장소 시트의 방 목록) → 메시지 본문(lastMessage)은 두지 않는다. 예전 값은 지우기만
+await deny('멤버가 방 문서에 메시지 본문 쓰기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: '제 번호 010-1234-5678', lastMessageAt: Timestamp.now() }));
+await deny('멤버가 방 문서에 빈 본문 쓰기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: '' }));
+// 예전 앱이 남긴 본문 — 관리자 REST로 규칙 우회해 시드
+const seedRoomText = () => fetch(
+  `http://127.0.0.1:8080/v1/projects/demo-matcha/databases/${DB_ID}/documents/openRooms/P1_alice?updateMask.fieldPaths=lastMessage`,
+  {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { lastMessage: { stringValue: '예전 메시지 본문' } } }),
+  },
+).then(r => { if (!r.ok) throw new Error(`seed ${r.status}`); });
+await allow('예전 본문이 남은 방에서 내 닉네임 바꾸기', seedRoomText().then(() => updateDoc(doc(bob, 'openRooms', 'P1_alice'), { 'memberNames.bob': 'bob' })));
+// 앱 sendOpenMessage: 메시지를 쓰고 방에는 시각만, 예전 본문은 지운다
+const sendOpen = (db, uid, text) => setDoc(doc(collection(db, 'openRooms', 'P1_alice', 'messages')), {
+  senderId: uid, senderName: uid, senderPhoto: '', text, createdAt: Timestamp.now(), expiresAt: at(D),
+}).then(() => updateDoc(doc(db, 'openRooms', 'P1_alice'), { lastMessage: deleteField(), lastMessageAt: Timestamp.now() }));
+await allow('앱 메시지 보내기 (방에는 시각만)', sendOpen(bob, 'bob', '제 번호 010-1234-5678'));
+await allow('보낸 뒤 비회원이 방 문서를 읽어도 메시지 본문 없음', getDoc(doc(carol, 'openRooms', 'P1_alice')).then(s => {
+  if (!s.exists() || 'lastMessage' in s.data()) throw new Error('본문 노출');
+}));
+await allow('멤버가 예전 본문 지우기', seedRoomText().then(() => updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: deleteField() })));
+await allow('본문 없는 방에 앱 메시지 보내기', sendOpen(bob, 'bob', '두 번째'));
 await allow('내 닉네임 바꾸기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { 'memberNames.bob': 'Bobby' }));
 await allow('오픈채팅방 나가기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { members: arrayRemove('bob') }));
 const omsg = (over = {}) => ({ senderId: 'alice', senderName: 'alice', senderPhoto: '', text: 'hi', createdAt: Timestamp.now(), expiresAt: at(D), ...over });

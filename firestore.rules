@@ -304,7 +304,7 @@ service cloud.firestore {
           && liveAt(me, d.placeId);
       }
       allow create: if isSignedIn() && isValidNewRoom();
-      // 멤버는 자기 참가·이름·사진, 마지막 메시지만 바꿀 수 있다 (남의 멤버십·이름 변경 차단)
+      // 멤버는 자기 참가·이름·사진, 마지막 메시지 시각만 바꿀 수 있다 (남의 멤버십·이름 변경 차단)
       // 새로 참여할 때는 그 장소에 체크인해 있어야 한다 (멀리서 들어와 엿보기 차단)
       function joinsFromHere() {
         return request.auth.uid in resource.data.members || liveAt(request.auth.uid, resource.data.placeId);
@@ -317,7 +317,9 @@ service cloud.firestore {
         && selfJoinedOrLeft(resource.data.members, request.resource.data.members)
         && onlyMine('memberNames') && onlyMine('memberPhotos')
         && mine('memberNames', 100) && myPic('memberPhotos', 2000)
-        && str(request.resource.data.get('lastMessage', ''), 2000)
+        // 방 문서는 로그인한 누구나 읽으므로 메시지 본문은 두지 않는다. 예전 lastMessage는 지우기만 가능
+        && !request.resource.data.diff(resource.data).addedKeys().hasAny(['lastMessage'])
+        && !request.resource.data.diff(resource.data).changedKeys().hasAny(['lastMessage'])
         && request.resource.data.get('lastMessageAt', request.time) is timestamp;
       // Creator can always delete; last remaining member can delete to clean up empty room
       allow delete: if isSignedIn() && (

@@ -78,7 +78,7 @@ flowchart LR
 | 커피챗 신청 | `chat_requests/{id}` | 두 사람 | 30분 뒤 | TTL `expiresAt` |
 | 1:1 채팅방 | `chats/{id}` | 두 사람 | 24시간 뒤 | TTL `expiresAt` |
 | 1:1 메시지 | `chats/{id}/messages` | 두 사람 | 채팅방과 같은 시각 | TTL `expiresAt` |
-| 오픈채팅방 | `openRooms/{placeId_uid}` | 로그인한 사람 | 방장이 지우거나 마지막 사람이 나갈 때 | 직접 삭제 |
+| 오픈채팅방 | `openRooms/{placeId_uid}` | 로그인한 사람 (장소·설명·닉네임·마지막 메시지 시각, 메시지 본문 없음) | 방장이 지우거나 마지막 사람이 나갈 때 | 직접 삭제 |
 | 오픈채팅 메시지 | `openRooms/{id}/messages` | 방 참가자 | 24시간 뒤 | TTL `expiresAt` |
 | 번개 | `events/{id}` | 로그인한 사람 | 끝나는 시각 (최대 25시간) | TTL `endAt` |
 | 모임 | `meetups/{id}` | 로그인한 사람 | 만든 뒤 최대 29일 | TTL `purgeAt` |
@@ -128,6 +128,7 @@ flowchart TD
 | 메시지·체크인·채팅방·커피챗 요청 영구 보관 | 만료 시각 필수, 상한 검사 (채팅방 ≤ 24시간, 요청 ≤ 35분) |
 | 오픈채팅방에 남 끼워 넣기, 남 닉네임 바꾸기 | 생성 시 멤버는 나 혼자, 수정은 내 항목만 |
 | 멀리서 오픈채팅방에 들어와 엿보기 | 방 만들기·참여는 그 장소에 체크인해 있을 때만 |
+| 방에 들어가지 않고 오픈채팅 내용 보기 | 메시지는 참가자만 읽기. 누구나 읽는 방 문서에는 본문(`lastMessage`)을 쓸 수 없고 지우기만 가능. 예전 본문은 보낼 때마다 지워지고, 한 번에 지우려면 [cleanup-open-room-last-message.mjs](../scripts/cleanup-open-room-last-message.mjs) |
 | 신고 폭탄 | 채팅 상대에게만, 채팅방당 한 번 |
 | 명함에 피싱 링크 넣기 | 링크드인 주소만 허용 |
 | 외부 이미지로 보는 사람 IP 추적 | 사진은 앱이 만든 data 이미지·구글 프로필 사진만, 메시지 사진은 우리 버킷의 보낸 사람 폴더만 |

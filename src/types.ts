@@ -136,7 +136,6 @@ export interface OpenRoom {
   members: string[];
   memberNames: Record<string, string>;
   memberPhotos: Record<string, string>;
-  lastMessage?: string;
   lastMessageAt?: any;
   createdAt: any;
 }

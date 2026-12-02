@@ -220,7 +220,7 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                                 )}
                               </div>
                               <p className={cn('text-xs truncate mt-0.5', isUnread ? 'text-zinc-700 font-semibold' : 'text-zinc-400')}>
-                                {room.lastMessage ?? (room.description || t(`${room.members?.length ?? 0}명 참여 중`, `${room.members?.length ?? 0} joined`))}
+                                {room.description || t(`${room.members?.length ?? 0}명 참여 중`, `${room.members?.length ?? 0} joined`)}
                               </p>
                             </div>
                             <div className="flex flex-col items-end gap-1.5 shrink-0">
