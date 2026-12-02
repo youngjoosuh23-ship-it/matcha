@@ -45,8 +45,8 @@ export interface CheckIn {
   pinId?: string;       // pins/{pinId}: 지도 표시용 익명 핀
 }
 
-// 지도·핫플용 익명 핀. 누가 있는지는 없고 장소와 만료 시각만
-export interface Pin {
+// 지도·핫플용 익명 체크인 핀 (pins 컬렉션). 📌 마킹(marks)과 별개. 누가 있는지는 없고 장소와 만료 시각만
+export interface PresencePin {
   placeId: string;
   placeName: string;
   location: { lat: number; lng: number };

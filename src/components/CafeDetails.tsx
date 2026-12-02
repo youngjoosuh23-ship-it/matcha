@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Timestamp } from 'firebase/firestore';
-import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace, subscribeToMyCheckin, subscribeToPlaceCheckins, subscribeToPins, checkIn, checkOut } from '../lib/firebase';
-import { CheckIn, Pin, UserProfile, ChatRequest, Chat, OpenRoom, Event, TourDetail, Meetup, MEETUP_CATEGORIES, CHAT_STYLE_ICON } from '../types';
+import { subscribeToOpenRoomsByPlace, createOpenRoom, joinOpenRoom, makeRoomId, subscribeToEventsByPlace, subscribeToMeetupsByPlace, subscribeToMyCheckin, subscribeToPlaceCheckins, subscribeToPresencePins, checkIn, checkOut } from '../lib/firebase';
+import { CheckIn, PresencePin, UserProfile, ChatRequest, Chat, OpenRoom, Event, TourDetail, Meetup, MEETUP_CATEGORIES, CHAT_STYLE_ICON } from '../types';
 import { fetchTourDetail } from '../lib/tourapi';
 import { Leaf, X, MapPin, Check, Send, ChevronUp, Phone, Users, Clock, Zap, CalendarDays, QrCode } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -65,7 +65,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   const [tourDetail, setTourDetail] = useState<TourDetail | null>(null);
   const [localCheckins, setLocalCheckins] = useState<CheckIn[]>([]); // 같은 장소에 체크인했을 때만 채워짐
   const [myCheckin, setMyCheckin] = useState<CheckIn | null | undefined>(undefined); // undefined = 아직 불러오는 중
-  const [placePins, setPlacePins] = useState<Pin[]>([]);              // 체크인 전에도 보이는 익명 인원 수
+  const [presencePins, setPresencePins] = useState<PresencePin[]>([]);              // 체크인 전에도 보이는 익명 인원 수
   const [loading, setLoading] = useState(!isCustomLocation);
   const [checkingIn, setCheckingIn] = useState(false);
   const [requestTarget, setRequestTarget] = useState<CheckIn | null>(null);
@@ -119,7 +119,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
     return subscribeToMyCheckin(profile.uid, setMyCheckin);
   }, [profile?.uid]);
 
-  useEffect(() => subscribeToPins(setPlacePins, placeId), [placeId]);
+  useEffect(() => subscribeToPresencePins(setPresencePins, placeId), [placeId]);
 
   // 누가 있는지는 여기 체크인한 사람만 볼 수 있음 (firestore.rules)
   const isCheckedIn = myCheckin?.placeId === placeId;
@@ -277,7 +277,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   };
 
   // 커스텀 위치는 Google 정보가 없어서 체크인·익명 핀에서 이름과 좌표를 가져옴
-  const customSource = localCheckins[0] ?? placePins[0];
+  const customSource = localCheckins[0] ?? presencePins[0];
   const displayName = isCustomLocation
     ? (customSource?.placeName ?? t('커스텀 위치', 'Custom location'))
     : isTourPlace
@@ -290,7 +290,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
       ? (tourDetail?.location ?? null)
       : (place?.location?.toJSON() ?? null);
 
-  const hereCount = isCheckedIn ? localCheckins.length : placePins.length;
+  const hereCount = isCheckedIn ? localCheckins.length : presencePins.length;
 
   const flashHint = (msg: string) => {
     setHint(msg);

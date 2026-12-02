@@ -4,7 +4,7 @@
 // 둘은 한 batch로 같이 쓰고 지운다. 규칙이 서로 일치하는지 검사 (firestore.rules)
 import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from 'firebase/firestore';
 import { db } from './config';
-import type { CheckIn, Pin } from '../../types';
+import type { CheckIn, PresencePin } from '../../types';
 
 const alive = (x: { expiresAt: any }) => (x.expiresAt?.toMillis?.() ?? 0) > Date.now();
 
@@ -43,7 +43,7 @@ export const subscribeToPlaceCheckins = (placeId: string, cb: (c: CheckIn[]) => 
     (s) => cb(s.docs.map(d => d.data() as CheckIn).filter(alive)),
     (e) => console.error('subscribeToPlaceCheckins:', e));
 
-export const subscribeToPins = (cb: (p: Pin[]) => void, placeId?: string) =>
+export const subscribeToPresencePins = (cb: (p: PresencePin[]) => void, placeId?: string) =>
   onSnapshot(placeId ? query(collection(db, 'pins'), where('placeId', '==', placeId)) : collection(db, 'pins'),
-    (s) => cb(s.docs.map(d => d.data() as Pin).filter(alive)),
-    (e) => console.error('subscribeToPins:', e));
+    (s) => cb(s.docs.map(d => d.data() as PresencePin).filter(alive)),
+    (e) => console.error('subscribeToPresencePins:', e));

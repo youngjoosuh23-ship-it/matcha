@@ -3,13 +3,13 @@ import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { X, Zap, MapPin, Leaf, History, Flame } from 'lucide-react';
 import Sheet from './Sheet';
 import { fetchTourDetail } from '../lib/tourapi';
-import type { Pin, PlaceStat, Mark } from '../types';
+import type { PresencePin, PlaceStat, Mark } from '../types';
 import { cn } from '../lib/utils';
 import { cardBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
 
 interface HotplPanelProps {
-  checkinsByPlace: Record<string, Pin[]>; // 익명 핀 (누군지 없음, 인원 수만)
+  presenceByPlace: Record<string, PresencePin[]>; // 익명 핀 (누군지 없음, 인원 수만)
   recentPlaceStats: PlaceStat[];
   marks: Mark[];
   mapCenter: { lat: number; lng: number } | null;
@@ -69,12 +69,12 @@ function HistoryRow({ stat, rank, onSelect }: { stat: PlaceStat; rank: number; o
   );
 }
 
-export default function HotplPanel({ checkinsByPlace, recentPlaceStats, marks, mapCenter, onSelectPlace, onSelectMark, onClose }: HotplPanelProps) {
+export default function HotplPanel({ presenceByPlace, recentPlaceStats, marks, mapCenter, onSelectPlace, onSelectMark, onClose }: HotplPanelProps) {
   const { t } = useLanguage();
   const [tab, setTab] = useState<'now' | 'history' | 'nearby'>('now');
 
   const ranked = useMemo(() => {
-    return Object.entries(checkinsByPlace)
+    return Object.entries(presenceByPlace)
       .map(([placeId, checkins]) => ({
         placeId,
         placeName: checkins[0].placeName,
@@ -83,7 +83,7 @@ export default function HotplPanel({ checkinsByPlace, recentPlaceStats, marks, m
       }))
       .sort((a, b) => b.checkins.length - a.checkins.length)
       .slice(0, 10);
-  }, [checkinsByPlace]);
+  }, [presenceByPlace]);
 
   const rankedHistory = useMemo(() => {
     return [...recentPlaceStats]

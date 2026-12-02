@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { Map, useMap, useMapsLibrary, AdvancedMarker } from '@vis.gl/react-google-maps';
 import { Timestamp } from 'firebase/firestore';
-import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, subscribeToUpcomingMeetups, subscribeToPins, checkIn } from '../lib/firebase';
-import { Pin, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
+import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, subscribeToUpcomingMeetups, subscribeToPresencePins, checkIn } from '../lib/firebase';
+import { PresencePin, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
 import { filterMeetups, distKm, DEFAULT_MEETUP_FILTER, type MeetupFilter, type MeetupPeriod } from '../lib/meetupFilter';
 import { buildPlacePins, clusterPins, CAFE_TYPES, type PlacePin } from '../lib/placePins';
 
@@ -87,7 +87,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   const { lang, t } = useLanguage();
   const map = useMap();
   const placesLib = useMapsLibrary('places');
-  const [activeCheckins, setActiveCheckins] = useState<Pin[]>([]);
+  const [presencePins, setPresencePins] = useState<PresencePin[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
@@ -212,7 +212,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   }, [map]);
 
   // 지도·핫플은 익명 핀만 본다 (누가 어디 있는지는 같은 장소 체크인한 사람만). 만료된 건 TTL이 지움
-  useEffect(() => subscribeToPins(setActiveCheckins), []);
+  useEffect(() => subscribeToPresencePins(setPresencePins), []);
 
   const chatContacts = useMemo(() => {
     if (!profile) return [];
@@ -324,8 +324,8 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
 
   // 지도 핀 = 장소 핀. 체크인·모임(필터 통과분)·진행 중 번개를 placeId로 묶고, 줌에 따라 클러스터링
   const placePins = useMemo(
-    () => buildPlacePins(activeCheckins, filterMeetups(meetups, meetupFilter, userLocation), activeEvents),
-    [activeCheckins, meetups, meetupFilter, userLocation, activeEvents],
+    () => buildPlacePins(presencePins, filterMeetups(meetups, meetupFilter, userLocation), activeEvents),
+    [presencePins, meetups, meetupFilter, userLocation, activeEvents],
   );
   const pinClusters = useMemo(() => clusterPins(placePins, zoom), [placePins, zoom]);
   const activePlaceIds = useMemo(() => new Set(placePins.map(p => p.placeId)), [placePins]);
@@ -415,11 +415,11 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
   const myMarksOrdered = useMemo(() => [...myMarks].sort((a, b) => markTime(a) - markTime(b)), [myMarks]);
 
   // Group check-ins by placeId for markers
-  const checkinsByPlace = useMemo(() => activeCheckins.reduce((acc, checkin) => {
+  const presenceByPlace = useMemo(() => presencePins.reduce((acc, checkin) => {
     if (!acc[checkin.placeId]) acc[checkin.placeId] = [];
     acc[checkin.placeId].push(checkin);
     return acc;
-  }, {} as Record<string, Pin[]>), [activeCheckins]);
+  }, {} as Record<string, PresencePin[]>), [presencePins]);
 
   return (
     <div className={`relative h-full w-full${labelsOn ? ' map-labels-on' : ''}`}>
@@ -585,7 +585,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
         )}
 
         {/* 주변 정보 레이어 — 관광지, 축제, 명소(줌 12+), 화장실(줌 15+), 문화행사 */}
-        {showInfo && tourPlaces.filter(p => !checkinsByPlace[`tour_${p.contentId}`]).map(place => (
+        {showInfo && tourPlaces.filter(p => !presenceByPlace[`tour_${p.contentId}`]).map(place => (
           <InfoMarker key={`tour-place-${place.contentId}`} position={place.location} ring="rgba(249,115,22,0.6)" label={place.title}
             icon={<Landmark className="w-4 h-4 text-orange-600" />}
             onClick={() => { setSelectedPlaceId(`tour_${place.contentId}`); setSelectedFestival(null); map?.panTo(place.location); map?.setZoom(17); }} />
@@ -1134,7 +1134,7 @@ export default function MainMap({ profile, sentRequests, activeChats }: MainMapP
       <AnimatePresence>
         {showHotpl && (
           <HotplPanel
-            checkinsByPlace={checkinsByPlace}
+            presenceByPlace={presenceByPlace}
             recentPlaceStats={recentPlaceStats}
             marks={[...myMarks, ...sharedMarks]}
             mapCenter={map ? (() => { const c = map.getCenter(); return c ? { lat: c.lat(), lng: c.lng() } : null; })() : null}
