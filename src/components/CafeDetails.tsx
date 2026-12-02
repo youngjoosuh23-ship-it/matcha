@@ -18,7 +18,7 @@ import CreateEventModal from './CreateEventModal';
 import CreateMeetupModal from './CreateMeetupModal';
 import MeetupPanel from './MeetupPanel';
 import EventPanel from './EventPanel';
-import { publicName, publicPhoto } from '../lib/identity';
+import { memberAvatar, publicName, publicPhoto, uidTag } from '../lib/identity';
 
 interface CafeDetailsProps {
   placeId: string;
@@ -660,19 +660,15 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                 const isMember = members.includes(profile.uid);
                 const isJoining = joiningRoomId === room.id;
                 const creatorName = room.memberNames?.[room.creatorId] ?? room.creatorName;
-                const creatorPhoto = room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto;
                 return (
                   <button key={room.id} onClick={() => handleEnterRoom(room)} disabled={isJoining}
                     className="w-full flex items-center gap-3 p-3.5 rounded-2xl border border-white/60 transition-colors disabled:opacity-50 text-left"
                     style={cardBg}
                   >
-                    {creatorPhoto
-                      ? <img src={creatorPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white" referrerPolicy="no-referrer" />
-                      : <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.65)' }}><Users className="w-4 h-4 text-zinc-400" /></div>
-                    }
+                    <img src={memberAvatar(room.creatorId, creatorName)} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${creatorName || '익명'}의 방`, `${creatorName || 'Anonymous'}'s room`)}</p>
+                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${creatorName || '익명'}의 방`, `${creatorName || 'Anonymous'}'s room`)}{!isOwn && <span className="font-normal text-zinc-400"> · {uidTag(room.creatorId)}</span>}</p>
                         {isOwn && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 text-white" style={{ background: '#1a2418' }}>{t('나', 'Me')}</span>}
                       </div>
                       {room.description

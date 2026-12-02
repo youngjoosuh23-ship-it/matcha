@@ -5,6 +5,7 @@ import type { Chat, OpenRoom, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg } from '../design/tokens';
 import { useLanguage, type Lang } from '../lib/i18n';
+import { memberAvatar } from '../lib/identity';
 
 const SWIPE_OPEN_X = -80;
 
@@ -206,10 +207,7 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                         >
                           <button onClick={() => onOpenRoom(room)} className="flex-1 min-w-0 flex items-center gap-3 px-5 py-3.5 text-left">
                             <div className="relative shrink-0">
-                              {(room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto)
-                                ? <img src={room.memberPhotos?.[room.creatorId] ?? room.creatorPhoto} alt="" className="w-12 h-12 rounded-full object-cover" referrerPolicy="no-referrer" />
-                                : <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.65)' }}><Users className="w-5 h-5 text-zinc-400" /></div>
-                              }
+                              <img src={memberAvatar(room.creatorId, room.memberNames?.[room.creatorId] ?? room.creatorName)} alt="" className="w-12 h-12 rounded-full object-cover" />
                               <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full border-2 border-white flex items-center justify-center" style={{ background: '#8b4a2e' }}>
                                 <Users className="w-2.5 h-2.5 text-white" />
                               </div>

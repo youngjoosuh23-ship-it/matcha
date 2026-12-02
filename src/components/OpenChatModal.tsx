@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 import EmojiPicker from './EmojiPicker';
 import { fullscreenBg, chatBarBg } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
+import { memberAvatar, uidTag } from '../lib/identity';
 
 interface OpenChatModalProps {
   room: OpenRoom;
@@ -93,16 +94,13 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
 
         <div className="flex -space-x-2 shrink-0">
           {(room.members ?? []).slice(0, 4).map((uid) => (
-            room.memberPhotos?.[uid] && (
-              <img
-                key={uid}
-                src={room.memberPhotos[uid]}
-                alt={room.memberNames?.[uid] ?? ''}
-                className="w-8 h-8 rounded-full object-cover"
-                style={{ border: '2px solid rgba(255,255,255,0.8)' }}
-                referrerPolicy="no-referrer"
-              />
-            )
+            <img
+              key={uid}
+              src={memberAvatar(uid, room.memberNames?.[uid])}
+              alt={room.memberNames?.[uid] ?? ''}
+              className="w-8 h-8 rounded-full object-cover"
+              style={{ border: '2px solid rgba(255,255,255,0.8)' }}
+            />
           ))}
         </div>
 
@@ -168,14 +166,17 @@ export default function OpenChatModal({ room, myProfile, onClose, onLeave }: Ope
                 {!isMine && (
                   <div className="w-8 shrink-0 self-end">
                     {isFirstInGroup && (
-                      <img src={room.memberPhotos?.[msg.senderId] ?? msg.senderPhoto} alt="" className="w-8 h-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+                      <img src={memberAvatar(msg.senderId, room.memberNames?.[msg.senderId] ?? msg.senderName)} alt="" className="w-8 h-8 rounded-full object-cover" />
                     )}
                   </div>
                 )}
 
                 <div className={cn('max-w-[72%] flex flex-col gap-1', isMine ? 'items-end' : 'items-start')}>
                   {!isMine && isFirstInGroup && (
-                    <span className="text-[11px] font-bold text-zinc-500 pl-1">{room.memberNames?.[msg.senderId] ?? msg.senderName}</span>
+                    <span className="text-[11px] font-bold text-zinc-500 pl-1">
+                      {room.memberNames?.[msg.senderId] ?? msg.senderName}
+                      <span className="font-normal text-zinc-400"> · {uidTag(msg.senderId)}</span>
+                    </span>
                   )}
 
                   {msg.imageUrl && (

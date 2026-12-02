@@ -6,6 +6,7 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, writeBatch,
   arrayUnion, arrayRemove, deleteField, increment, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
+import { publicName, publicPhoto } from '../src/lib/identity.ts'; // 앱이 실제로 저장하는 닉네임·아바타 값
 
 const DB_ID = 'ai-studio-83469dda-d152-4d67-83ea-b50033ec8101';
 const as = (uid) => {
@@ -336,6 +337,9 @@ await deny('오픈채팅 외부 사진', setDoc(doc(alice, 'openRooms', 'P1_alic
 await allow('오픈채팅 내 폴더 사진', setDoc(doc(alice, 'openRooms', 'P1_alice', 'messages', 'o8'), omsg({ imageUrl: upl('openRooms', 'P1_alice', 'alice') })));
 await allow('참여 중인 방에서 닉네임·사진 바꾸기 (체크인 없어도)', updateDoc(doc(alice, 'openRooms', 'P1_alice'), { 'memberNames.alice': '새 닉네임', 'memberPhotos.alice': 'data:image/svg+xml;charset=utf-8,%3Csvg%3E' }));
 await allow('바뀐 닉네임으로 메시지', setDoc(doc(alice, 'openRooms', 'P1_alice', 'messages', 'o9'), omsg({ senderName: '새 닉네임', senderPhoto: 'data:image/svg+xml;charset=utf-8,%3Csvg%3E' })));
+const ALICE = { uid: 'alice', nickname: '앨리스 & <co>' };
+await allow('앱 아바타(uid 색)로 방 프로필 바꾸기', updateDoc(doc(alice, 'openRooms', 'P1_alice'), { 'memberNames.alice': publicName(ALICE), 'memberPhotos.alice': publicPhoto(ALICE) }));
+await allow('앱 아바타로 메시지', setDoc(doc(alice, 'openRooms', 'P1_alice', 'messages', 'o10'), omsg({ senderName: publicName(ALICE), senderPhoto: publicPhoto(ALICE) })));
 const card = (over = {}) => ({
   fromUid: 'alice', name: 'Alice Kim', photo: '', field: '디자인', lookingFor: '클라이언트',
   linkedin: 'https://www.linkedin.com/in/alice', email: '', chatId: 'cc1', placeName: '카페',
