@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { panelBg, cardBg, inputStyle } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
 import { publicName, publicPhoto, linkedinUrl } from '../lib/identity';
+import CardsTab from './CardsTab';
 
 interface ProfilePanelProps {
   profile: UserProfile;
@@ -25,7 +26,7 @@ const LANGUAGES = [
 
 export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePanelProps) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'profile' | 'settings'>('profile');
+  const [tab, setTab] = useState<'profile' | 'cards' | 'settings'>('profile');
   const [edited, setEdited] = useState<UserProfile>({ ...profile });
   const [newTag, setNewTag] = useState('');
   const [saving, setSaving] = useState(false);
@@ -216,6 +217,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
         <div className="flex gap-1 px-6 py-3 shrink-0" style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
           {([
             { key: 'profile', label: t('프로필', 'Profile') },
+            { key: 'cards', label: t('명함함', 'Cards') },
             { key: 'settings', label: t('환경설정', 'Settings') },
           ] as const).map(({ key, label }) => (
             <button
@@ -314,6 +316,19 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
                 )}
                 <p className="text-[11px] text-zinc-400 leading-snug">
                   {t('링크드인도 커피챗을 수락한 상대에게만 보여요.', 'Also shown only to people whose coffee chat you accept.')}
+                </p>
+                <label className="text-xs font-bold text-zinc-400 block pt-1">{t('명함 이메일 (선택)', 'Card email (optional)')}</label>
+                <input
+                  type="email"
+                  value={edited.contactEmail ?? ''}
+                  maxLength={100}
+                  onChange={(e) => setEdited({ ...edited, contactEmail: e.target.value })}
+                  placeholder="name@example.com"
+                  className="w-full px-4 py-3 rounded-2xl text-sm outline-none"
+                  style={inputStyle}
+                />
+                <p className="text-[11px] text-zinc-400 leading-snug">
+                  {t('채팅방에서 명함을 보낸 상대에게만 전달돼요.', 'Only sent to people you give your card to in a chat.')}
                 </p>
               </div>
 
@@ -459,6 +474,8 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
             </div>
           </>
         )}
+
+        {tab === 'cards' && <CardsTab uid={profile.uid} />}
 
         {/* Settings Tab */}
         {tab === 'settings' && (

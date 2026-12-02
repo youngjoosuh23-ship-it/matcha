@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Paperclip, Leaf, PlusCircle, Smile, Search, Send, X } from 'lucide-react';
+import { ArrowLeft, Paperclip, Leaf, PlusCircle, Smile, Search, Send, X, IdCard } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { subscribeToMessages, sendMessage, uploadChatImage } from '../lib/firebase';
+import { subscribeToMessages, sendMessage, uploadChatImage, sendCard } from '../lib/firebase';
 import type { Chat, Message, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import { linkedinUrl } from '../lib/identity';
@@ -48,6 +48,20 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
   const otherName = chat.participantNames[otherId] ?? t('상대방', 'Partner');
   const otherPhoto = chat.participantPhotos[otherId] ?? '';
   const otherLink = linkedinUrl(chat.participantLinks?.[otherId]);
+  const [cardState, setCardState] = useState<'idle' | 'sending' | 'sent'>('idle');
+
+  const handleSendCard = async () => {
+    setCardState('sending');
+    try {
+      await sendCard(chat, myProfile);
+      await sendMessage(chat.id, myProfile.uid, t('📇 명함을 보냈어요. 프로필 → 명함함에서 볼 수 있어요.', '📇 Sent you my card. See Profile → Cards.'));
+      setCardState('sent');
+    } catch (e) {
+      console.error('sendCard:', e);
+      setCardState('idle');
+      alert(t('명함을 보내지 못했어요. 잠시 후 다시 시도해 주세요.', "Couldn't send your card. Please try again."));
+    }
+  };
 
   useEffect(() => {
     const unsub = subscribeToMessages(chat.id, setMessages);
@@ -132,6 +146,14 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
             LinkedIn
           </a>
         )}
+        <button
+          onClick={handleSendCard}
+          disabled={cardState !== 'idle'}
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 border border-zinc-200 bg-white/70 text-zinc-700 disabled:opacity-50"
+        >
+          <IdCard className="w-3.5 h-3.5" />
+          {cardState === 'sent' ? t('보냄', 'Sent') : t('명함', 'Card')}
+        </button>
         <button
           onClick={() => fileInputRef.current?.click()}
           className="p-2 rounded-xl transition-colors text-zinc-500 hover:text-zinc-700 shrink-0"
@@ -284,6 +306,7 @@ export default function ChatModal({ chat, myProfile, onClose, onEnd }: ChatModal
           <input
             ref={inputRef}
             type="text"
+            maxLength={2000}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onCompositionStart={() => setIsComposing(true)}

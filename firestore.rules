@@ -26,6 +26,32 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 명함함: users/{받는 사람}/cards/{보낸 사람}. 같은 채팅방 참가자끼리만 보낼 수 있다.
+    match /users/{userId}/cards/{fromUid} {
+      function sharesChat() {
+        let chat = get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data;
+        return request.auth.uid in chat.participants && userId in chat.participants;
+      }
+      function isValidCard(d) {
+        return d.keys().hasOnly(['fromUid', 'name', 'photo', 'field', 'lookingFor', 'linkedin', 'email', 'chatId', 'placeName', 'createdAt'])
+          && d.fromUid == fromUid
+          && d.name is string && d.name.size() <= 60
+          && d.photo is string && d.photo.size() <= 100000
+          && (d.photo == '' || d.photo.matches('https://.*') || d.photo.matches('data:image/jpeg;base64,.*'))
+          && d.field is string && d.field.size() <= 60
+          && d.lookingFor is string && d.lookingFor.size() <= 40
+          && d.linkedin is string && d.linkedin.size() <= 200
+          && (d.linkedin == '' || d.linkedin.matches('https://([a-z0-9-]+[.])*linkedin[.]com/.*'))
+          && d.email is string && d.email.size() <= 100
+          && isValidId(d.chatId)
+          && d.placeName is string && d.placeName.size() <= 100
+          && d.createdAt is timestamp;
+      }
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(fromUid) && fromUid != userId
+        && isValidCard(request.resource.data) && sharesChat();
+    }
+
     // Check-ins
     match /checkins/{userId} {
       function isValidCheckIn() {
@@ -61,14 +87,41 @@ service cloud.firestore {
       function isParticipant() {
         return isSignedIn() && request.auth.uid in resource.data.participants;
       }
-      allow read, update: if isParticipant();
-      allow create: if isSignedIn();
+      // 받은 사람이 수락한 요청으로만 생성 (가짜 채팅방으로 명함·메시지 보내기 차단)
+      function fromAcceptedRequest() {
+        let d = request.resource.data;
+        let r = get(/databases/$(database)/documents/chat_requests/$(d.requestId)).data;
+        return r.toUserId == request.auth.uid && r.status == 'accepted'
+          && d.participants == [r.fromUserId, r.toUserId];
+      }
+      // 참가자는 마지막 메시지·종료·자기 이름/사진/링크만 바꿀 수 있다 (참가자 추가·상대 사칭 차단)
+      function onlyMine(field) {
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys()
+          .hasOnly([request.auth.uid]);
+      }
+      function mine(field, max) {
+        let v = request.resource.data.get(field, {}).get(request.auth.uid, '');
+        return v is string && v.size() <= max;
+      }
+      function validChatUpdate() {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt', 'endedAt', 'participantNames', 'participantPhotos', 'participantLinks'])
+          && d.get('lastMessage', '') is string && d.get('lastMessage', '').size() <= 2000
+          && onlyMine('participantNames') && onlyMine('participantPhotos') && onlyMine('participantLinks')
+          && mine('participantNames', 100) && mine('participantPhotos', 100000) && mine('participantLinks', 200);
+      }
+      allow read: if isParticipant();
+      allow update: if isParticipant() && validChatUpdate();
+      allow create: if isSignedIn() && isValidId(request.resource.data.requestId) && fromAcceptedRequest();
       allow delete: if false;
 
       // Messages subcollection
       match /messages/{messageId} {
         allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
-        allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
+        allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'imageUrl', 'createdAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
         allow update, delete: if false;
       }
     }

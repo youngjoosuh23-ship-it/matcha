@@ -182,5 +182,39 @@ await deny('작성자 바꾸기', updateDoc(doc(alice, 'marks', 's2'), { creator
 await deny('공유받은 사람이 삭제', deleteDoc(doc(bob, 'marks', 's2')));
 await allow('작성자 삭제', deleteDoc(doc(alice, 'marks', 's2')));
 
+// ── 명함(cards) ──
+await setDoc(doc(bob, 'chat_requests', 'rq1'), { fromUserId: 'bob', toUserId: 'alice', status: 'pending' });
+await deny('수락 전 채팅방 생성', setDoc(doc(alice, 'chats', 'cc1'), { participants: ['bob', 'alice'], requestId: 'rq1' }));
+await updateDoc(doc(alice, 'chat_requests', 'rq1'), { status: 'accepted' });
+await deny('요청 없이 가짜 채팅방', setDoc(doc(carol, 'chats', 'cf'), { participants: ['carol', 'bob'], requestId: 'nope' }));
+await deny('보낸 쪽이 채팅방 생성', setDoc(doc(bob, 'chats', 'cb'), { participants: ['bob', 'alice'], requestId: 'rq1' }));
+await deny('남의 요청으로 채팅방 생성', setDoc(doc(carol, 'chats', 'cx'), { participants: ['carol', 'bob'], requestId: 'rq1' }));
+await allow('수락한 사람이 채팅방 생성', setDoc(doc(alice, 'chats', 'cc1'), { participants: ['bob', 'alice'], requestId: 'rq1', participantNames: { alice: 'Alice', bob: 'b' } }));
+await allow('내 실명 공개', updateDoc(doc(bob, 'chats', 'cc1'), { 'participantNames.bob': 'Bob Lee', 'participantLinks.bob': 'https://linkedin.com/in/bob' }));
+await deny('상대 이름 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { 'participantNames.alice': '사칭' }));
+await deny('참가자 끼워 넣기', updateDoc(doc(bob, 'chats', 'cc1'), { participants: ['bob', 'alice', 'carol'] }));
+await deny('요청 ID 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { requestId: 'other' }));
+await allow('참가자 메시지', setDoc(doc(bob, 'chats', 'cc1', 'messages', 'm1'), { senderId: 'bob', text: 'hi', createdAt: Timestamp.now() }));
+await deny('남의 채팅방에 메시지', setDoc(doc(carol, 'chats', 'cc1', 'messages', 'm2'), { senderId: 'carol', text: 'spam', createdAt: Timestamp.now() }));
+await deny('메시지 2001자', setDoc(doc(bob, 'chats', 'cc1', 'messages', 'm3'), { senderId: 'bob', text: 'x'.repeat(2001), createdAt: Timestamp.now() }));
+const card = (over = {}) => ({
+  fromUid: 'alice', name: 'Alice Kim', photo: '', field: '디자인', lookingFor: '클라이언트',
+  linkedin: 'https://www.linkedin.com/in/alice', email: '', chatId: 'cc1', placeName: '카페',
+  createdAt: Timestamp.now(), ...over,
+});
+await allow('채팅 상대에게 명함 보내기', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card()));
+await allow('명함 다시 보내기 (덮어쓰기)', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card({ email: 'a@x.com' })));
+await allow('받은 사람은 읽기', getDoc(doc(bob, 'users', 'bob', 'cards', 'alice')));
+await deny('보낸 사람은 못 읽음', getDoc(doc(alice, 'users', 'bob', 'cards', 'alice')));
+await deny('채팅 안 한 사람에게 보내기', setDoc(doc(alice, 'users', 'carol', 'cards', 'alice'), card()));
+await deny('남인 척 보내기', setDoc(doc(carol, 'users', 'bob', 'cards', 'alice'), card()));
+await deny('남의 채팅방을 빌려 보내기', setDoc(doc(carol, 'users', 'bob', 'cards', 'carol'), card({ fromUid: 'carol' })));
+await deny('링크드인 아닌 링크', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card({ linkedin: 'javascript:alert(1)' })));
+await allow('앱에서 올린 사진(data URL)', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card({ photo: 'data:image/jpeg;base64,' + 'A'.repeat(40000) })));
+await deny('사진에 이상한 주소', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card({ photo: 'javascript:alert(1)' })));
+await deny('모르는 필드', setDoc(doc(alice, 'users', 'bob', 'cards', 'alice'), card({ phone: '010' })));
+await deny('보낸 사람이 삭제', deleteDoc(doc(alice, 'users', 'bob', 'cards', 'alice')));
+await allow('받은 사람이 삭제', deleteDoc(doc(bob, 'users', 'bob', 'cards', 'alice')));
+
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);

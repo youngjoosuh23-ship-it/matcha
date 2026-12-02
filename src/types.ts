@@ -21,6 +21,7 @@ export interface UserProfile {
   nickname?: string;    // 공개 화면용. 실명(displayName)·사진은 커피챗 수락 상대에게만
   lookingFor?: string;  // 찾는 것 (예: 클라이언트, 공동창업자)
   linkedin?: string;    // 링크드인 프로필 주소. 커피챗 수락 상대에게만 공개
+  contactEmail?: string; // 명함에 넣을 이메일 (선택)
   activePlaceId?: string | null;
   lastCheckIn?: any;
   isPremium?: boolean;
@@ -72,6 +73,19 @@ export interface Chat {
   participantNames: Record<string, string>;
   participantPhotos: Record<string, string>;
   participantLinks?: Record<string, string>; // 링크드인, 수락 후 공개
+}
+
+export interface BusinessCard {
+  fromUid: string;
+  name: string;
+  photo: string;
+  field: string;
+  lookingFor: string;
+  linkedin: string;
+  email: string;
+  chatId: string;
+  placeName: string;
+  createdAt: any;
 }
 
 export interface Message {
