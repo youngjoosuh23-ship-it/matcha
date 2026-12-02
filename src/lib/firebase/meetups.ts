@@ -1,5 +1,5 @@
 import {
-  collection, doc, addDoc, updateDoc, arrayUnion, arrayRemove, deleteField,
+  collection, doc, addDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, deleteField,
   onSnapshot, query, where, Timestamp, serverTimestamp,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -73,6 +73,9 @@ export const updateMeetup = (
 ) => updateDoc(doc(db, 'meetups', meetupId), fields);
 
 
+// 호스트만 (firestore.rules)
+export const deleteMeetup = (meetupId: string) => deleteDoc(doc(db, 'meetups', meetupId));
+
 export const confirmedIds = (m: Meetup) => m.participantIds.slice(0, m.capacity);
 export const waitlistIds = (m: Meetup) => m.participantIds.slice(m.capacity);
 
@@ -103,3 +106,14 @@ export const subscribeToMeetupsByPlace = (placeId: string, callback: (meetups: M
     (err) => console.error('meetups/place subscription error:', err),
   );
 };
+
+// 프로필 "내 모임" 탭: 내가 연, 아직 안 끝난 모임 (취소된 것 제외)
+export const subscribeToMyMeetups = (uid: string, callback: (meetups: Meetup[]) => void) =>
+  onSnapshot(
+    query(collection(db, 'meetups'), where('hostId', '==', uid)),
+    (snap) => callback(snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as Meetup))
+      .filter(m => m.status === 'open' && (m.endAt?.toMillis?.() ?? 0) > Date.now())
+      .sort((a, b) => a.startAt.toMillis() - b.startAt.toMillis())),
+    (err) => console.error('subscribeToMyMeetups:', err),
+  );

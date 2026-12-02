@@ -9,6 +9,8 @@ import { panelBg, cardBg, inputStyle } from '../design/tokens';
 import { useLanguage } from '../lib/i18n';
 import { publicName, publicPhoto, linkedinUrl } from '../lib/identity';
 import CardsTab from './CardsTab';
+import HostedTab from './HostedTab';
+import MarksTab from './MarksTab';
 
 interface ProfilePanelProps {
   profile: UserProfile;
@@ -26,7 +28,14 @@ const LANGUAGES = [
 
 export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePanelProps) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<'profile' | 'cards' | 'settings'>('profile');
+  // 토글 스위치(또는 좌우 스와이프)로 "내 정보" ⇄ "내 활동" 전환
+  const [mode, setMode] = useState<'me' | 'activity'>('me');
+  const panFromField = useRef(false); // 입력칸에서 시작한 드래그(텍스트 선택)는 전환 안 함
+  const [tab, setTab] = useState<'profile' | 'cards' | 'settings' | 'hosted' | 'marks'>('profile');
+  const switchMode = (m: 'me' | 'activity') => { setMode(m); setTab(m === 'me' ? 'profile' : 'hosted'); };
+  const TABS = mode === 'me'
+    ? [{ key: 'profile', label: t('프로필', 'Profile') }, { key: 'cards', label: t('명함함', 'Cards') }, { key: 'settings', label: t('환경설정', 'Settings') }] as const
+    : [{ key: 'hosted', label: t('내 모임', 'Hosting') }, { key: 'marks', label: t('마킹 루트', 'Mark route') }] as const;
   const [edited, setEdited] = useState<UserProfile>({ ...profile });
   const [newTag, setNewTag] = useState('');
   const [saving, setSaving] = useState(false);
@@ -203,7 +212,26 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
       <div className="h-full w-full sm:max-w-md flex flex-col border-l border-white/60 shadow-2xl" style={panelBg}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 shrink-0" style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-          <h2 className="text-xl font-bold text-zinc-800">{t('내 프로필', 'My Profile')}</h2>
+          <button
+            role="switch"
+            aria-checked={mode === 'activity'}
+            aria-label={t('내 정보 / 내 활동 전환', 'Switch between profile and activity')}
+            onClick={() => switchMode(mode === 'me' ? 'activity' : 'me')}
+            className="relative flex w-48 h-10 p-1 rounded-full"
+            style={{ background: 'rgba(0,0,0,0.07)' }}
+          >
+            <motion.span
+              className="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full"
+              style={{ background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.12)' }}
+              animate={{ x: mode === 'me' ? 0 : '100%' }}
+              transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+            />
+            {([['me', t('내 정보', 'Me')], ['activity', t('내 활동', 'Activity')]] as const).map(([m, label]) => (
+              <span key={m} className={cn('relative flex-1 flex items-center justify-center text-sm font-bold transition-colors', mode === m ? 'text-zinc-800' : 'text-zinc-400')}>
+                {label}
+              </span>
+            ))}
+          </button>
           <button
             onClick={onClose}
             className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-600 hover:text-zinc-900 transition-colors"
@@ -214,17 +242,13 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 px-6 py-3 shrink-0" style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-          {([
-            { key: 'profile', label: t('프로필', 'Profile') },
-            { key: 'cards', label: t('명함함', 'Cards') },
-            { key: 'settings', label: t('환경설정', 'Settings') },
-          ] as const).map(({ key, label }) => (
+        <div className="flex gap-1 px-6 py-3 shrink-0 overflow-x-auto" style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+          {TABS.map(({ key, label }) => (
             <button
               key={key}
               onClick={() => setTab(key)}
               className={cn(
-                'px-4 py-2 rounded-xl text-sm font-bold transition-all',
+                'px-3 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap',
                 tab === key ? 'text-zinc-800' : 'text-zinc-400 hover:text-zinc-600'
               )}
               style={tab === key ? { background: 'rgba(255,255,255,0.82)', boxShadow: '0 1px 4px rgba(0,0,0,0.08)' } : {}}
@@ -234,6 +258,17 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
           ))}
         </div>
 
+        {/* 탭 내용: 좌우로 밀면 모드 전환 (세로 스크롤은 그대로) */}
+        <motion.div
+          className="flex-1 min-h-0 flex flex-col"
+          style={{ touchAction: 'pan-y' }}
+          onPointerDownCapture={(e) => { panFromField.current = !!(e.target as HTMLElement).closest('input, textarea, select'); }}
+          onPanEnd={(_, { offset }) => {
+            if (panFromField.current || Math.abs(offset.x) < 80 || Math.abs(offset.x) < Math.abs(offset.y) * 1.5) return;
+            const next = offset.x < 0 ? 'activity' : 'me';
+            if (next !== mode) switchMode(next);
+          }}
+        >
         {/* Profile Tab */}
         {tab === 'profile' && (
           <>
@@ -475,6 +510,8 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
           </>
         )}
 
+        {tab === 'hosted' && <HostedTab profile={profile} />}
+        {tab === 'marks' && <MarksTab uid={profile.uid} />}
         {tab === 'cards' && <CardsTab uid={profile.uid} />}
 
         {/* Settings Tab */}
@@ -633,6 +670,7 @@ export default function ProfilePanel({ profile, onClose, onUpdate }: ProfilePane
             </div>
           </div>
         )}
+        </motion.div>
       </div>
     </motion.div>
   );

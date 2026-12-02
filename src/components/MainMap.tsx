@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { Map, useMap, useMapsLibrary, AdvancedMarker } from '@vis.gl/react-google-maps';
 import { Timestamp } from 'firebase/firestore';
-import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, subscribeToUpcomingMeetups, subscribeToPresencePins, checkIn } from '../lib/firebase';
+import { subscribeToActiveEvents, subscribeToRecentPlaceStats, subscribeToMyMarks, subscribeToSharedMarks, deleteMark, createMark, markTime, subscribeToUpcomingMeetups, subscribeToPresencePins, checkIn } from '../lib/firebase';
 import { PresencePin, UserProfile, ChatRequest, Chat, Event, PlaceStat, Mark, TourPlace, TourFestival, Meetup, MEETUP_CATEGORIES } from '../types';
 import { filterMeetups, distKm, DEFAULT_MEETUP_FILTER, type MeetupFilter, type MeetupPeriod } from '../lib/meetupFilter';
 import { buildPlacePins, clusterPins, CAFE_TYPES, type PlacePin } from '../lib/placePins';
@@ -75,7 +75,6 @@ function InfoMarker({ position, ring, icon, label, onClick }: {
     </AdvancedMarker>
   );
 }
-const markTime = (m: Mark) => m.createdAt?.toMillis?.() ?? Infinity;  // 저장 직후(서버 시각 전)는 맨 뒤
 
 interface MainMapProps {
   profile: UserProfile | null;

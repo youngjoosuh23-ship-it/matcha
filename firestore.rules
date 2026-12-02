@@ -169,9 +169,6 @@ service cloud.firestore {
     // 열기·참가는 그 장소에 체크인한 사람만. 장소와 시각은 생성 후 변경 불가.
     // 종료 ≤ 25시간 뒤로 제한 → endAt TTL로 Google 좌표·장소명이 하루 안에 지워짐.
     match /events/{eventId} {
-      function isCheckedInAt(placeId) {
-        return liveAt(request.auth.uid, placeId);
-      }
       // Non-creators may only add/remove themselves from the attendee list, never another uid
       function selfOnlyAttendeeChange() {
         let added = request.resource.data.attendees.removeAll(resource.data.attendees);
@@ -199,7 +196,7 @@ service cloud.firestore {
           && d.endAt is timestamp && d.endAt > request.time
           && d.endAt <= request.time + duration.value(25, 'h')
           && d.attendees == [request.auth.uid]
-          && isCheckedInAt(d.placeId);
+          && liveAt(request.auth.uid, d.placeId);
       }
       allow read: if isSignedIn();
       allow create: if isSignedIn() && isValidNewBolt();
@@ -210,7 +207,7 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['attendees', 'attendeeNames', 'attendeePhotos', 'attendeeCount'])
             && selfOnlyAttendeeChange()
-            && (!isJoining() || (resource.data.endAt > request.time && isCheckedInAt(resource.data.placeId))))
+            && (!isJoining() || (resource.data.endAt > request.time && liveAt(request.auth.uid, resource.data.placeId))))
       );
       allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
     }

@@ -108,3 +108,13 @@ export const subscribeToRecentPlaceStats = (days: number, callback: (stats: Plac
     callback(snap.docs.map(d => d.data() as PlaceStat));
   });
 };
+
+// 프로필 "내 모임" 탭: 내가 연, 아직 진행 중인 번개
+export const subscribeToMyEvents = (uid: string, callback: (events: Event[]) => void) =>
+  onSnapshot(
+    query(collection(db, 'events'), where('creatorId', '==', uid)),
+    (snap) => callback(snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as Event))
+      .filter(e => (e.endAt?.toMillis?.() ?? 0) > Date.now())),
+    (err) => console.error('subscribeToMyEvents:', err),
+  );

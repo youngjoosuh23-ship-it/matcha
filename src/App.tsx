@@ -5,7 +5,7 @@ import { LogIn, Globe } from 'lucide-react';
 import logoSvg from './assets/logo.svg';
 import { useLanguage } from './lib/i18n';
 
-import { signInWithGoogle, respondToRequest, fetchChatById, endChat, deleteChatRequest, leaveOpenRoom, subscribeToOpenRoomsForUser } from './lib/firebase';
+import { signInWithGoogle, respondToRequest, fetchChatById, endChat, leaveOpenRoom, subscribeToOpenRoomsForUser } from './lib/firebase';
 import { useAuth } from './hooks/useAuth';
 import { useRequests } from './hooks/useRequests';
 import { useChats } from './hooks/useChats';
@@ -71,11 +71,11 @@ export default function App() {
     catch { return new Set(); }
   });
 
-  const handleDismissRequest = async (req: ChatRequest) => {
+  // 요청 문서는 규칙상 삭제 불가 → 로컬에서만 숨기고 TTL(30분)이 지움
+  const handleDismissRequest = (req: ChatRequest) => {
     const next = new Set(dismissedIds).add(req.id);
     setDismissedIds(next);
     localStorage.setItem('matcha_dismissed_requests', JSON.stringify([...next]));
-    try { await deleteChatRequest(req.id); } catch { /* 규칙 차단 시 로컬에서만 숨김 */ }
   };
 
   const visibleSentRequests = sentRequests.filter(r => !dismissedIds.has(r.id));

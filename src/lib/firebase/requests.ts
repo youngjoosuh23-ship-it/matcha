@@ -87,7 +87,3 @@ export const subscribeToSentRequests = (
     callback(requests);
   }, (err) => console.error('subscribeToSentRequests:', err));
 };
-
-export const deleteChatRequest = async (requestId: string): Promise<void> => {
-  await deleteDoc(doc(db, 'chat_requests', requestId));
-};

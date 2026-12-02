@@ -30,6 +30,9 @@ export const createMark = async (
   return ref.id;
 };
 
+// 루트 순서 = 만든 순서. 저장 직후(서버 시각 전)는 맨 뒤
+export const markTime = (m: Mark) => m.createdAt?.toMillis?.() ?? Infinity;
+
 export const deleteMark = async (markId: string): Promise<void> => {
   await deleteDoc(doc(db, 'marks', markId));
 };
