@@ -6,6 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+# 함수 설정값(비밀 아님). 비밀 값은 Secret Manager에 둔다
+!functions/.env
 firebase-applet-config.json
 *-firebase-adminsdk-*.json
 cors.json
