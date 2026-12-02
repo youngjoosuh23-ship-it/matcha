@@ -71,7 +71,9 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
   const [requestTarget, setRequestTarget] = useState<CheckIn | null>(null);
   const [viewingProfile, setViewingProfile] = useState<CheckIn | null>(null);
   const [openRooms, setOpenRooms] = useState<OpenRoom[]>([]);
-  const [activeRoom, setActiveRoom] = useState<OpenRoom | null>(null);
+  // 방 객체가 아니라 ID만 들고, 실시간 목록에서 꺼낸다 (참여 직후 내 이름·사진이 들어간 최신 방이어야 메시지 규칙을 통과)
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const activeRoom = openRooms.find(r => r.id === activeRoomId) ?? null;
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
   const [showCreateEvent, setShowCreateEvent] = useState(false);
@@ -224,19 +226,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
       await createOpenRoom(placeId, pName, profile.uid, publicName(profile), publicPhoto(profile), roomDesc.trim() || undefined);
       setShowRoomForm(false);
       setRoomDesc('');
-      setActiveRoom({
-        id: makeRoomId(placeId, profile.uid),
-        placeId,
-        placeName: pName,
-        description: roomDesc.trim() || undefined,
-        creatorId: profile.uid,
-        creatorName: publicName(profile),
-        creatorPhoto: publicPhoto(profile),
-        members: [profile.uid],
-        memberNames: { [profile.uid]: publicName(profile) },
-        memberPhotos: { [profile.uid]: publicPhoto(profile) },
-        createdAt: null,
-      });
+      setActiveRoomId(makeRoomId(placeId, profile.uid));
     } catch (e) {
       console.error('create open room error:', e);
     } finally {
@@ -258,7 +248,7 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
       }
       setJoiningRoomId(null);
     }
-    setActiveRoom(room);
+    setActiveRoomId(room.id);
   };
 
   const getStyleLabel = (style: string) => {
@@ -758,8 +748,8 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
           <OpenChatModal
             room={activeRoom}
             myProfile={profile}
-            onClose={() => setActiveRoom(null)}
-            onLeave={() => setActiveRoom(null)}
+            onClose={() => setActiveRoomId(null)}
+            onLeave={() => setActiveRoomId(null)}
           />
         </ErrorBoundary>
       )}
