@@ -12,3 +12,6 @@ firebase-applet-config.json
 *-firebase-adminsdk-*.json
 cors.json
 .firebase/
+# 검증 스킬(verify-matcha)의 증거·실행 상태
+.verify-evidence/
+.verify-run/
