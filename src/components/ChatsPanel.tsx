@@ -215,13 +215,13 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <p className="font-bold text-zinc-800 text-sm leading-tight truncate">{t(`${room.placeName} 오픈채팅`, `${room.placeName} open chat`)}</p>
+                                {/* 방장 uid 표시: 같은 장소·닉네임·설명으로 만든 남의 방과 구분 (아바타 색은 8가지라 겹침). 말줄임 밖에 둔다 */}
+                                <span className="text-[11px] text-zinc-400 shrink-0">{uidTag(room.creatorId)}</span>
                                 {isCreator && (
                                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 text-white" style={{ background: '#1a2418' }}>{t('방장', 'Host')}</span>
                                 )}
                               </div>
                               <p className={cn('text-xs truncate mt-0.5', isUnread ? 'text-zinc-700 font-semibold' : 'text-zinc-400')}>
-                                {/* 방장 닉네임·uid 표시: 같은 장소·닉네임·설명으로 만든 남의 방과 구분 (아바타 색만으로는 8가지라 겹침) */}
-                                <span className="font-normal text-zinc-400">{room.memberNames?.[room.creatorId] ?? room.creatorName} · {uidTag(room.creatorId)} · </span>
                                 {room.description || t(`${room.members?.length ?? 0}명 참여 중`, `${room.members?.length ?? 0} joined`)}
                               </p>
                             </div>

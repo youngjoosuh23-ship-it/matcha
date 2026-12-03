@@ -668,7 +668,9 @@ export default function CafeDetails({ placeId, profile, sentRequests, activeChat
                     <img src={memberAvatar(room.creatorId, creatorName)} alt="" className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${creatorName || '익명'}의 방`, `${creatorName || 'Anonymous'}'s room`)}{!isOwn && <span className="font-normal text-zinc-400"> · {uidTag(room.creatorId)}</span>}</p>
+                        <p className="text-sm font-bold text-zinc-800 truncate">{isOwn ? t('내 방', 'My room') : t(`${creatorName || '익명'}의 방`, `${creatorName || 'Anonymous'}'s room`)}</p>
+                        {/* uid 표시는 말줄임 밖에 둔다: 긴 닉네임이면 잘려서 같은 닉네임의 남의 방과 똑같아 보임 */}
+                        {!isOwn && <span className="text-sm text-zinc-400 shrink-0">· {uidTag(room.creatorId)}</span>}
                         {isOwn && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 text-white" style={{ background: '#1a2418' }}>{t('나', 'Me')}</span>}
                       </div>
                       {room.description
