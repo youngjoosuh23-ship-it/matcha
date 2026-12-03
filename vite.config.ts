@@ -42,6 +42,8 @@ export default defineConfig(({mode}) => {
       'process.env.GOOGLE_MAP_ID': JSON.stringify(env.GOOGLE_MAP_ID || ''),
       // reCAPTCHA Enterprise 사이트 키 (공개 값). 비우면 App Check 꺼짐
       'process.env.RECAPTCHA_SITE_KEY': JSON.stringify(env.RECAPTCHA_SITE_KEY || ''),
+      // 검증용: MATCHA_EMULATORS=1 이면 로컬 에뮬레이터(로그인·Firestore·Storage)에 붙는다. 운영 빌드에는 넣지 않는다
+      'process.env.MATCHA_EMULATORS': JSON.stringify(process.env.MATCHA_EMULATORS === '1' ? '1' : ''),
       'process.env.GOOGLE_MAPS_PLATFORM_KEY': JSON.stringify(env.GOOGLE_MAPS_PLATFORM_KEY || env.VITE_GOOGLE_MAPS_PLATFORM_KEY || ''),
     },
     resolve: {

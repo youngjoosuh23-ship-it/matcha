@@ -17,7 +17,7 @@ interface HeaderProps {
 const glassBtn = 'backdrop-blur-[20px] border border-white/70 text-zinc-800 hover:bg-white/80 transition-all';
 
 export default function Header({ onProfileClick, onRequestsClick, onChatClick, onLogoClick, userPhoto, requestCount = 0, chatCount = 0 }: HeaderProps) {
-  const { lang, toggleLang } = useLanguage();
+  const { lang, toggleLang, t } = useLanguage();
   return (
     <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
       <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
@@ -39,6 +39,7 @@ export default function Header({ onProfileClick, onRequestsClick, onChatClick, o
         >
           <button
             onClick={onRequestsClick}
+            aria-label={t('받은 요청', 'Requests')}
             className={`relative w-10 h-10 rounded-full flex items-center justify-center shadow-lg outline-none active:scale-95 ${glassBtn}`}
           style={{ background: 'rgba(255,255,255,0.72)' }}
           >
@@ -52,6 +53,7 @@ export default function Header({ onProfileClick, onRequestsClick, onChatClick, o
 
           <button
             onClick={onChatClick}
+            aria-label={t('채팅', 'Chats')}
             className={`relative w-10 h-10 rounded-full flex items-center justify-center shadow-lg outline-none active:scale-95 ${glassBtn}`}
           style={{ background: 'rgba(255,255,255,0.72)' }}
           >
@@ -74,6 +76,7 @@ export default function Header({ onProfileClick, onRequestsClick, onChatClick, o
 
           <button
             onClick={onProfileClick}
+            aria-label={t('프로필', 'Profile')}
             className={`w-10 h-10 rounded-full overflow-hidden shadow-lg outline-none active:scale-95 border border-white/20`}
             style={{ background: 'conic-gradient(from 120deg, #8fb570, #c8dfb1, #f4c4b0, #c9b8e8, #8fb570)', padding: 2 }}
           >
@@ -90,6 +93,7 @@ export default function Header({ onProfileClick, onRequestsClick, onChatClick, o
 
           <button
             onClick={() => auth.signOut()}
+            aria-label={t('로그아웃', 'Sign out')}
             className={`w-10 h-10 rounded-full flex items-center justify-center shadow-lg outline-none active:scale-95 ${glassBtn}`}
           style={{ background: 'rgba(255,255,255,0.72)' }}
             title="Sign out"
