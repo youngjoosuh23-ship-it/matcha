@@ -5,7 +5,7 @@ import type { Chat, OpenRoom, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import { panelBg, cardBg } from '../design/tokens';
 import { useLanguage, type Lang } from '../lib/i18n';
-import { memberAvatar } from '../lib/identity';
+import { memberAvatar, uidTag } from '../lib/identity';
 
 const SWIPE_OPEN_X = -80;
 
@@ -220,6 +220,8 @@ export default function ChatsPanel({ activeChats, openRooms, myProfile, lastRead
                                 )}
                               </div>
                               <p className={cn('text-xs truncate mt-0.5', isUnread ? 'text-zinc-700 font-semibold' : 'text-zinc-400')}>
+                                {/* 방장 닉네임·uid 표시: 같은 장소·닉네임·설명으로 만든 남의 방과 구분 (아바타 색만으로는 8가지라 겹침) */}
+                                <span className="font-normal text-zinc-400">{room.memberNames?.[room.creatorId] ?? room.creatorName} · {uidTag(room.creatorId)} · </span>
                                 {room.description || t(`${room.members?.length ?? 0}명 참여 중`, `${room.members?.length ?? 0} joined`)}
                               </p>
                             </div>

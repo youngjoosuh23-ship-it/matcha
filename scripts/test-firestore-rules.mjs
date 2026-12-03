@@ -6,7 +6,7 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, writeBatch,
   arrayUnion, arrayRemove, deleteField, increment, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
-import { publicName, publicPhoto } from '../src/lib/identity.ts'; // 앱이 실제로 저장하는 닉네임·아바타 값
+import { publicName, publicPhoto, storablePhoto } from '../src/lib/identity.ts'; // 앱이 실제로 저장하는 닉네임·아바타 값
 
 const DB_ID = 'ai-studio-83469dda-d152-4d67-83ea-b50033ec8101';
 const as = (uid) => {
@@ -400,6 +400,32 @@ await deny('같은 채팅방 재신고 (덮어쓰기)', setDoc(doc(alice, 'feedb
 await allow('받은 사람 읽기', getDoc(doc(bob, 'feedback', 'cc1_alice')));
 await deny('제3자 읽기', getDoc(doc(carol, 'feedback', 'cc1_alice')));
 await allow('채팅 종료 (앱 endChat)', updateDoc(doc(alice, 'chats', 'cc1'), { endedAt: Timestamp.now() }));
+
+// ── 예전 규칙으로 저장된 사진(lh가 아닌 구글 주소)이 있는 사용자 ──
+// 규칙을 우회해 예전 데이터를 심는다 (에뮬레이터 관리자 토큰)
+const OLD_PHOTO = 'https://yt3.googleusercontent.com/ytc/old=s88-c-k';
+const seed = (path, fields) => fetch(
+  `http://127.0.0.1:8080/v1/projects/demo-matcha/databases/${DB_ID}/documents/${path}?${Object.keys(fields).map(k => 'updateMask.fieldPaths=' + k).join('&')}`,
+  { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) },
+).then(async r => { if (!r.ok) throw new Error(`seed ${r.status} ${await r.text()}`); });
+await seed('chats/legacy1', {
+  participants: { arrayValue: { values: [{ stringValue: 'bob' }, { stringValue: 'alice' }] } },
+  participantNames: { mapValue: { fields: { bob: { stringValue: 'bob' }, alice: { stringValue: 'old' } } } },
+  participantPhotos: { mapValue: { fields: { bob: { stringValue: '' }, alice: { stringValue: OLD_PHOTO } } } },
+  expiresAt: { timestampValue: new Date(Date.now() + 20 * H).toISOString() },
+});
+await allow('예전 사진 있는 채팅: 메시지 보내기 (사진 안 바꿈)', updateDoc(doc(alice, 'chats', 'legacy1'), { lastMessage: 'hi', lastMessageAt: Timestamp.now() }));
+await allow('예전 사진 있는 채팅: 이름 공개, 사진은 앱이 비움', updateDoc(doc(alice, 'chats', 'legacy1'), {
+  'participantNames.alice': 'Alice', 'participantPhotos.alice': storablePhoto(OLD_PHOTO), 'participantLinks.alice': '' }));
+await deny('예전 사진 있는 채팅: 사진을 다시 lh 아닌 주소로', updateDoc(doc(alice, 'chats', 'legacy1'), { 'participantPhotos.alice': OLD_PHOTO }));
+await allow('예전 사진 있는 채팅: 종료', updateDoc(doc(alice, 'chats', 'legacy1'), { endedAt: Timestamp.now() }));
+// 앱이 보내기 전에 거르는 사진 = 규칙 pic()가 받는 사진
+const photoCase = (name, input, want) => check(name, true, storablePhoto(input) === want ? Promise.resolve() : Promise.reject());
+await photoCase('앱 사진 거르기: lh 아닌 구글 주소는 비움', OLD_PHOTO, '');
+await photoCase('앱 사진 거르기: lh3 프로필 사진 유지', 'https://lh3.googleusercontent.com/a/x=s96-c', 'https://lh3.googleusercontent.com/a/x=s96-c');
+await photoCase('앱 사진 거르기: 앱이 만든 jpeg 유지', 'data:image/jpeg;base64,AAAA', 'data:image/jpeg;base64,AAAA');
+await photoCase('앱 사진 거르기: 호스트 뒤에 다른 도메인은 비움', 'https://lh3.googleusercontent.com.evil.com/a', '');
+await photoCase('앱 사진 거르기: 줄바꿈 들어간 주소는 비움', 'https://lh3.googleusercontent.com/a\nx', '');
 
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);

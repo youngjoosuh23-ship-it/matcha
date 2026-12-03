@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db, subscribeToChats } from '../lib/firebase';
-import { linkedinUrl } from '../lib/identity';
+import { linkedinUrl, storablePhoto } from '../lib/identity';
 import type { Chat, ChatRequest, UserProfile } from '../types';
 
 export function useChats(profile: UserProfile | null, sentRequests: ChatRequest[]) {
@@ -21,13 +21,14 @@ export function useChats(profile: UserProfile | null, sentRequests: ChatRequest[
   useEffect(() => {
     if (!profile) return;
     const link = linkedinUrl(profile.linkedin);
+    const photo = storablePhoto(profile.photoURL);
     for (const chat of activeChats) {
       if (chat.participantNames?.[profile.uid] === profile.displayName
-        && chat.participantPhotos?.[profile.uid] === profile.photoURL
+        && chat.participantPhotos?.[profile.uid] === photo
         && (chat.participantLinks?.[profile.uid] ?? '') === link) continue;
       updateDoc(doc(db, 'chats', chat.id), {
         [`participantNames.${profile.uid}`]: profile.displayName,
-        [`participantPhotos.${profile.uid}`]: profile.photoURL,
+        [`participantPhotos.${profile.uid}`]: photo,
         [`participantLinks.${profile.uid}`]: link,
       }).catch((e) => console.error('reveal name:', e));
     }

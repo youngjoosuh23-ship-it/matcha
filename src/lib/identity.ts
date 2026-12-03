@@ -8,7 +8,8 @@ export const publicName = (p: Who) => p.nickname?.trim().slice(0, 40) || `익명
 
 const esc = (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] ?? c);
 
-// 닉네임은 겹칠 수 있고 본인이 고른다. uid 앞 4자와 아바타 색은 고를 수 없어, 같은 닉네임이어도 구분된다
+// 닉네임은 겹칠 수 있고 본인이 고른다. uid 앞 4자는 고를 수 없어 같은 닉네임이어도 구분된다.
+// 아바타 색은 8가지라 겹칠 수 있다. 보조 표시일 뿐이니 닉네임이 보이는 곳에는 uidTag를 같이 붙인다
 export const uidTag = (uid: string) => uid.slice(0, 4);
 const AVATAR_BG = ['#8fb570', '#e3b778', '#9ec5d6', '#d9a3b5', '#b5a6d9', '#e8a27c', '#a3c9a8', '#c9c27a'];
 const avatarBg = (uid: string) => AVATAR_BG[[...uid].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVATAR_BG.length];
@@ -26,6 +27,13 @@ export const memberAvatar = (uid: string, name?: string) => publicPhoto({ uid, n
 export const httpUrl = (raw?: string) => {
   const s = raw?.trim() ?? '';
   return /^https?:\/\/[^\s]+$/i.test(s) ? s : undefined;
+};
+
+// 저장할 수 있는 사진: firestore.rules pic()와 같은 조건 (비움 | 앱이 만든 data 이미지 | 구글 프로필 사진 lh*).
+// 안 맞으면 사진 없이 보낸다. 예전 계정의 다른 구글 주소 사진 때문에 수락·채팅·마킹·명함이 거절되지 않게
+export const storablePhoto = (url?: string, max = 100000) => {
+  const s = url ?? '';
+  return s.length <= max && (/^data:image\/(jpeg|svg\+xml)[;,].*$/.test(s) || /^https:\/\/lh[0-9]+\.googleusercontent\.com\/.*$/.test(s)) ? s : '';
 };
 
 // 링크드인 주소만 허용 (href에 javascript: 등이 들어가지 않게). 아니면 ''.

@@ -1,7 +1,7 @@
 import { collection, addDoc, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
 import type { UserProfile, ChatRequest } from '../../types';
-import { publicName, publicPhoto } from '../identity';
+import { publicName, publicPhoto, storablePhoto } from '../identity';
 
 export const sendChatRequest = async (
   from: UserProfile,
@@ -51,7 +51,7 @@ export const respondToRequest = async (
       },
       participantPhotos: {
         [request.fromUserId]: request.fromUserPhoto,
-        [request.toUserId]: myProfile.photoURL,
+        [request.toUserId]: storablePhoto(myProfile.photoURL),
       },
     });
     return request.id;

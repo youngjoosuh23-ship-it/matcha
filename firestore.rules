@@ -218,7 +218,9 @@ service cloud.firestore {
           && d.get('lastMessage', '') is string && d.get('lastMessage', '').size() <= 2000
           && d.get('lastMessageAt', request.time) is timestamp && d.get('endedAt', request.time) is timestamp
           && onlyMine('participantNames') && onlyMine('participantPhotos') && onlyMine('participantLinks')
-          && mine('participantNames', 100) && myPic('participantPhotos', 100000) && mine('participantLinks', 200);
+          // 사진은 바꿀 때만 검사 (예전 규칙으로 저장된 사진이 있어도 메시지·종료·이름 공개는 막지 않게)
+          && mine('participantNames', 100) && mine('participantLinks', 200)
+          && (!d.diff(resource.data).affectedKeys().hasAny(['participantPhotos']) || myPic('participantPhotos', 100000));
       }
       allow read: if isParticipant();
       allow update: if isParticipant() && validChatUpdate();

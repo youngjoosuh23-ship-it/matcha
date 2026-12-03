@@ -2,7 +2,7 @@
 // 채팅방이 만료돼도 명함은 남는다. 받은 사람만 읽고 지울 수 있다 (firestore.rules).
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from './config';
-import { linkedinUrl } from '../identity';
+import { linkedinUrl, storablePhoto } from '../identity';
 import type { BusinessCard, Chat, UserProfile } from '../../types';
 
 export const sendCard = (chat: Chat, me: UserProfile) => {
@@ -12,7 +12,7 @@ export const sendCard = (chat: Chat, me: UserProfile) => {
     fromUid: me.uid,
     name: me.displayName.slice(0, 60),
     // 앱에서 올린 사진은 data:image/jpeg (약 30KB). 규칙과 같은 조건, 안 맞으면 사진 없이 보냄
-    photo: /^(https:\/\/|data:image\/jpeg;base64,)/.test(me.photoURL ?? '') && me.photoURL.length <= 100000 ? me.photoURL : '',
+    photo: storablePhoto(me.photoURL),
     field: (me.field ?? '').slice(0, 60),
     lookingFor: (me.lookingFor ?? '').slice(0, 40),
     linkedin: linkedinUrl(me.linkedin),
