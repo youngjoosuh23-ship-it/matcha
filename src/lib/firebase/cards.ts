@@ -2,7 +2,7 @@
 // 채팅방이 만료돼도 명함은 남는다. 받은 사람만 읽고 지울 수 있다 (firestore.rules).
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from './config';
-import { linkedinUrl, storablePhoto } from '../identity';
+import { linkedinUrl, storablePhoto, clip } from '../identity';
 import type { BusinessCard, Chat, UserProfile } from '../../types';
 
 export const sendCard = (chat: Chat, me: UserProfile) => {
@@ -10,15 +10,15 @@ export const sendCard = (chat: Chat, me: UserProfile) => {
   if (!to) return Promise.reject(new Error('no partner'));
   return setDoc(doc(db, 'users', to, 'cards', me.uid), {
     fromUid: me.uid,
-    name: me.displayName.slice(0, 60),
+    name: clip(me.displayName, 60),
     // 앱에서 올린 사진은 data:image/jpeg (약 30KB). 규칙과 같은 조건, 안 맞으면 사진 없이 보냄
     photo: storablePhoto(me.photoURL),
-    field: (me.field ?? '').slice(0, 60),
-    lookingFor: (me.lookingFor ?? '').slice(0, 40),
+    field: clip((me.field ?? ''), 60),
+    lookingFor: clip((me.lookingFor ?? ''), 40),
     linkedin: linkedinUrl(me.linkedin),
-    email: (me.contactEmail ?? '').trim().slice(0, 100),
+    email: clip((me.contactEmail ?? '').trim(), 100),
     chatId: chat.id,
-    placeName: (chat.placeName ?? '').slice(0, 100),
+    placeName: clip((chat.placeName ?? ''), 100),
     createdAt: Timestamp.now(),
   });
 };

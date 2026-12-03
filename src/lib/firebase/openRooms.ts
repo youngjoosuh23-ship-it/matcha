@@ -4,6 +4,7 @@ import {
   Timestamp, deleteField,
 } from 'firebase/firestore';
 import { db } from './config';
+import { clip } from '../identity';
 import type { OpenRoom, OpenMessage } from '../../types';
 
 export const makeRoomId = (placeId: string, userId: string) => `${placeId}_${userId}`;
@@ -20,11 +21,11 @@ export const createOpenRoom = async (
   await setDoc(doc(db, 'openRooms', id), {
     id,
     placeId,
-    placeName: placeName.slice(0, 100),
+    placeName: clip(placeName, 100),
     creatorId: userId,
     creatorName: userName,
     creatorPhoto: userPhoto,
-    description: (description ?? '').slice(0, 200),
+    description: clip((description ?? ''), 200),
     members: [userId],
     memberNames: { [userId]: userName },
     memberPhotos: { [userId]: userPhoto },

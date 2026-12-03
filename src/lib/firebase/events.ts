@@ -3,6 +3,7 @@ import {
   onSnapshot, query, where, Timestamp, orderBy, increment, serverTimestamp,
 } from 'firebase/firestore';
 import { db } from './config';
+import { clip } from '../identity';
 import type { Event, PlaceStat } from '../../types';
 
 export const createEvent = async (
@@ -28,7 +29,7 @@ export const createEvent = async (
     title,
     description,
     location,
-    locationName: locationName.slice(0, 100),
+    locationName: clip(locationName, 100),
     ...(placeId ? { placeId } : {}),
     radiusKm,
     startAt: now,

@@ -282,7 +282,8 @@ service cloud.firestore {
             && selfJoinedOrLeft(resource.data.attendees, request.resource.data.attendees)
             // 내 이름·사진만 (남의 참가자 이름 바꾸기 차단)
             && onlyMine('attendeeNames') && onlyMine('attendeePhotos')
-            && mine('attendeeNames', 100) && myPic('attendeePhotos', 2000)
+            && mine('attendeeNames', 100)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendeePhotos']) || myPic('attendeePhotos', 2000))
             && (!isJoining() || (resource.data.endAt > request.time && liveAt(request.auth.uid, resource.data.placeId))))
       );
       allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
@@ -319,7 +320,9 @@ service cloud.firestore {
           .hasOnly(['members', 'memberNames', 'memberPhotos', 'lastMessage', 'lastMessageAt'])
         && selfJoinedOrLeft(resource.data.members, request.resource.data.members)
         && onlyMine('memberNames') && onlyMine('memberPhotos')
-        && mine('memberNames', 100) && myPic('memberPhotos', 2000)
+        && mine('memberNames', 100)
+        // 사진은 바꿀 때만 검사 (예전 규칙으로 저장된 사진이 있는 멤버도 메시지·나가기는 되게)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberPhotos']) || myPic('memberPhotos', 2000))
         // 방 문서는 로그인한 누구나 읽으므로 메시지 본문은 두지 않는다. 예전 lastMessage는 지우기만 가능
         && !request.resource.data.diff(resource.data).addedKeys().hasAny(['lastMessage'])
         && !request.resource.data.diff(resource.data).changedKeys().hasAny(['lastMessage'])

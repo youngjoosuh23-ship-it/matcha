@@ -5,17 +5,17 @@
 import { collection, doc, getDoc, onSnapshot, query, where, writeBatch } from 'firebase/firestore';
 import { db } from './config';
 import type { CheckIn, PresencePin, UserProfile } from '../../types';
-import { publicName, publicPhoto } from '../identity';
+import { publicName, publicPhoto, clip } from '../identity';
 
 // 체크인에 공개하는 프로필 (닉네임만). 길이는 firestore.rules checkins 규칙과 같은 값
 export const checkinProfile = (p: UserProfile) => ({
   userName: publicName(p),
   userPhoto: publicPhoto(p),
   userStyle: p.chatStyle,
-  userTags: (p.professionalTags ?? []).slice(0, 10).map(tag => tag.slice(0, 30)),
-  userField: (p.field ?? '').slice(0, 60),
-  userBio: (p.bio ?? '').slice(0, 300),
-  userLookingFor: (p.lookingFor ?? '').slice(0, 60),
+  userTags: (p.professionalTags ?? []).slice(0, 10).map(tag => clip(tag, 30)),
+  userField: clip((p.field ?? ''), 60),
+  userBio: clip((p.bio ?? ''), 300),
+  userLookingFor: clip((p.lookingFor ?? ''), 60),
 });
 
 const alive = (x: { expiresAt: any }) => (x.expiresAt?.toMillis?.() ?? 0) > Date.now();

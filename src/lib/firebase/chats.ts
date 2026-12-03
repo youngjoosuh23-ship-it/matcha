@@ -1,5 +1,6 @@
 import { collection, addDoc, doc, setDoc, updateDoc, getDoc, onSnapshot, query, where, orderBy, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
+import { clip } from '../identity';
 import type { Chat, Message } from '../../types';
 
 export const fetchChatById = async (chatId: string): Promise<Chat | null> => {
@@ -61,7 +62,7 @@ export const sendChatFeedback = (chat: Chat, fromUserId: string, kind: 'recommen
     toUserId: chat.participants.find(p => p !== fromUserId) ?? '',
     chatId: chat.id,
     kind,
-    note: note.slice(0, 500),
+    note: clip(note, 500),
     isReview: false,
     createdAt: Timestamp.now(),
   });

@@ -4,13 +4,13 @@ import {
 } from 'firebase/firestore';
 import { db } from './config';
 import type { Meetup, MeetupCategory, UserProfile } from '../../types';
-import { publicName, publicPhoto } from '../identity';
+import { publicName, publicPhoto, clip } from '../identity';
 
 const DAY_MS = 86400 * 1000;
 
 // 참가 예정자 미리보기: 닉네임·직군·찾는 것만 (실명·사진 없음)
 const participantCard = (p: UserProfile) => ({
-  name: publicName(p), photo: publicPhoto(p), field: (p.field ?? '').slice(0, 60), lookingFor: (p.lookingFor ?? '').slice(0, 60),
+  name: publicName(p), photo: publicPhoto(p), field: clip((p.field ?? ''), 60), lookingFor: clip((p.lookingFor ?? ''), 60),
 });
 // Google 좌표 캐시 30일 제한: startAt ≤ 생성+28일, 진행 ≤ 12시간, TTL 삭제(purgeAt) ≤ 생성+29일
 // (TTL 실제 삭제는 최대 24시간 지연 → 30일 안에 삭제됨). 규칙(firestore.rules)과 같은 값.

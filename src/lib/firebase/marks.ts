@@ -3,7 +3,7 @@ import {
   onSnapshot, query, where, Timestamp,
 } from 'firebase/firestore';
 import { db } from './config';
-import { storablePhoto } from '../identity';
+import { storablePhoto, clip } from '../identity';
 import type { Mark } from '../../types';
 
 export const createMark = async (
@@ -18,11 +18,11 @@ export const createMark = async (
 ): Promise<string> => {
   const ref = await addDoc(collection(db, 'marks'), {
     creatorId,
-    creatorName: creatorName.slice(0, 100),
+    creatorName: clip(creatorName, 100),
     creatorPhoto: storablePhoto(creatorPhoto),
-    placeName: placeName.slice(0, 100),
+    placeName: clip(placeName, 100),
     location,
-    memo: memo.slice(0, 500),
+    memo: clip(memo, 500),
     ...(scheduledAt ? { scheduledAt: Timestamp.fromDate(scheduledAt) } : {}),
     visibility: sharedWith.length > 0 ? 'shared' : 'private',
     sharedWith,

@@ -6,7 +6,7 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, writeBatch,
   arrayUnion, arrayRemove, deleteField, increment, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
-import { publicName, publicPhoto, storablePhoto } from '../src/lib/identity.ts'; // 앱이 실제로 저장하는 닉네임·아바타 값
+import { publicName, publicPhoto, storablePhoto, clip } from '../src/lib/identity.ts'; // 앱이 실제로 저장하는 닉네임·아바타 값
 
 const DB_ID = 'ai-studio-83469dda-d152-4d67-83ea-b50033ec8101';
 const as = (uid) => {
@@ -426,6 +426,24 @@ await photoCase('앱 사진 거르기: lh3 프로필 사진 유지', 'https://lh
 await photoCase('앱 사진 거르기: 앱이 만든 jpeg 유지', 'data:image/jpeg;base64,AAAA', 'data:image/jpeg;base64,AAAA');
 await photoCase('앱 사진 거르기: 호스트 뒤에 다른 도메인은 비움', 'https://lh3.googleusercontent.com.evil.com/a', '');
 await photoCase('앱 사진 거르기: 줄바꿈 들어간 주소는 비움', 'https://lh3.googleusercontent.com/a\nx', '');
+
+// 예전 규칙으로 저장된 사진(lh 아닌 주소)이 있는 오픈채팅 멤버
+await seed('openRooms/legacyRoom', {
+  id: { stringValue: 'legacyRoom' }, placeId: { stringValue: 'P1' }, creatorId: { stringValue: 'bob' },
+  members: { arrayValue: { values: [{ stringValue: 'bob' }, { stringValue: 'alice' }] } },
+  memberNames: { mapValue: { fields: { bob: { stringValue: 'bob' }, alice: { stringValue: 'alice' } } } },
+  memberPhotos: { mapValue: { fields: { bob: { stringValue: '' }, alice: { stringValue: OLD_PHOTO } } } },
+  lastMessage: { stringValue: '예전 본문' },
+});
+await allow('예전 사진 멤버: 메시지 보낸 뒤 방 갱신 (사진 안 바꿈)', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { lastMessage: deleteField(), lastMessageAt: Timestamp.now() }));
+await deny('예전 사진 멤버: 사진을 다른 lh 아닌 주소로', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { 'memberPhotos.alice': 'https://yt4.googleusercontent.com/x' }));
+await allow('예전 사진 멤버: 나가기', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { members: arrayRemove('alice') }));
+
+// 이모지를 반으로 자르지 않기 (반쪽 이모지를 보내면 쓰기가 멈추고 뒤의 쓰기까지 막힌다)
+const EMOJI_AT_CUT = 'x'.repeat(29) + '\u{1F375}차';
+await check('글 자르기: 경계의 이모지는 통째로 뺌', true, clip(EMOJI_AT_CUT, 30) === 'x'.repeat(29) ? Promise.resolve() : Promise.reject());
+const within = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+await allow('경계에 이모지 있는 예전 태그로 체크인 (멈추지 않음)', within(checkIn(erin, 'erin', 'P2', H, { userTags: [clip(EMOJI_AT_CUT, 30)] })));
 
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);

@@ -4,7 +4,14 @@ import type { UserProfile } from '../types';
 // 실명(displayName)과 사진은 커피챗이 수락되면 chats 문서에만 들어간다 (useChats 참고).
 type Who = Pick<UserProfile, 'uid' | 'nickname'>;
 
-export const publicName = (p: Who) => p.nickname?.trim().slice(0, 40) || `익명 ${p.uid.slice(0, 4)}`;
+// 서버로 보내는 글 자르기: 길이는 UTF-16 단위(규칙 상한 이하)로 맞추되, 이모지를 반으로 자르지 않는다.
+// 반쪽 이모지(짝 없는 서로게이트)를 보내면 쓰기가 거절되지 않고 멈춘 채 뒤의 쓰기까지 막는다
+export const clip = (s: string, n: number) => {
+  const t = s.slice(0, n);
+  return /[\uD800-\uDBFF]$/.test(t) ? t.slice(0, -1) : t;
+};
+
+export const publicName = (p: Who) => clip(p.nickname?.trim() ?? '', 40) || `익명 ${p.uid.slice(0, 4)}`;
 
 const esc = (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] ?? c);
 
