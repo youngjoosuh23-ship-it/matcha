@@ -1,7 +1,7 @@
 import {
   doc, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove,
   collection, addDoc, getDocs, onSnapshot, query, where, orderBy,
-  Timestamp, deleteField,
+  Timestamp, deleteField, serverTimestamp,
 } from 'firebase/firestore';
 import { db } from './config';
 import { clip } from '../identity';
@@ -73,7 +73,7 @@ export const subscribeToOpenRoomsForUser = (
   const q = query(collection(db, 'openRooms'), where('members', 'array-contains', userId));
   return onSnapshot(
     q,
-    (snap) => callback(snap.docs.map(d => d.data() as OpenRoom)),
+    (snap) => callback(snap.docs.map(d => d.data({ serverTimestamps: 'estimate' }) as OpenRoom)),
     (err) => console.error('openRooms/user subscription error:', err),
   );
 };
@@ -100,7 +100,7 @@ export const sendOpenMessage = async (
   // 방 문서는 로그인한 누구나 읽으므로 본문은 남기지 않는다. 예전 앱이 남긴 lastMessage도 여기서 지운다
   await updateDoc(doc(db, 'openRooms', roomId), {
     lastMessage: deleteField(),
-    lastMessageAt: Timestamp.now(),
+    lastMessageAt: serverTimestamp(), // 규칙: 서버 시각만 (미래 시각으로 목록 맨 위 고정 차단)
   });
 };
 
@@ -111,7 +111,7 @@ export const subscribeToOpenRoomsByPlace = (
   const q = query(collection(db, 'openRooms'), where('placeId', '==', placeId));
   return onSnapshot(
     q,
-    (snap) => callback(snap.docs.map(d => d.data() as OpenRoom)),
+    (snap) => callback(snap.docs.map(d => d.data({ serverTimestamps: 'estimate' }) as OpenRoom)),
     (err) => console.error('openRooms/place subscription error:', err),
   );
 };

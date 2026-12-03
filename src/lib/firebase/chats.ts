@@ -1,4 +1,4 @@
-import { collection, addDoc, doc, setDoc, updateDoc, getDoc, onSnapshot, query, where, orderBy, Timestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, updateDoc, getDoc, onSnapshot, query, where, orderBy, Timestamp, serverTimestamp, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from './config';
 import { clip } from '../identity';
 import type { Chat, Message } from '../../types';
@@ -20,7 +20,7 @@ export const sendMessage = async (chat: Chat, senderId: string, text: string, im
   });
   await updateDoc(doc(db, 'chats', chat.id), {
     lastMessage: imageUrl ? '사진' : text,
-    lastMessageAt: Timestamp.now(),
+    lastMessageAt: serverTimestamp(), // 규칙: 서버 시각만 (미래 시각으로 목록 맨 위 고정 차단)
   });
 };
 
@@ -35,7 +35,7 @@ export const subscribeToChats = (
   const q = query(collection(db, 'chats'), where('participants', 'array-contains', userId));
   return onSnapshot(q, (snapshot: QuerySnapshot<DocumentData>) => {
     const chats = snapshot.docs
-      .map(d => ({ id: d.id, ...d.data() } as Chat))
+      .map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) } as Chat))
       .filter(c => !(c as any).endedAt);
     callback(chats);
   }, (err) => console.error('subscribeToChats:', err));

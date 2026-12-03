@@ -284,7 +284,7 @@ await allow('내 실명 공개', updateDoc(doc(bob, 'chats', 'cc1'), { 'particip
 await deny('상대 이름 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { 'participantNames.alice': '사칭' }));
 await deny('채팅 마지막 메시지 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessageAt: 'x'.repeat(1000) }));
 await deny('채팅 종료 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'chats', 'cc1'), { endedAt: 'x'.repeat(1000) }));
-await allow('채팅 마지막 메시지 (앱 sendMessage)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessage: '사진', lastMessageAt: Timestamp.now() }));
+await allow('채팅 마지막 메시지 (앱 sendMessage)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessage: '사진', lastMessageAt: serverTimestamp() }));
 await deny('참가자 끼워 넣기', updateDoc(doc(bob, 'chats', 'cc1'), { participants: ['bob', 'alice', 'carol'] }));
 await deny('요청 ID 바꾸기', updateDoc(doc(bob, 'chats', 'cc1'), { requestId: 'other' }));
 const msg = (over = {}) => ({ senderId: 'bob', text: 'hi', createdAt: Timestamp.now(), expiresAt: CHAT_EXP, ...over });
@@ -328,9 +328,9 @@ await deny('남의 사진 바꾸기', updateDoc(doc(bob, 'openRooms', 'P1_alice'
 await deny('비회원이 이름만 넣기', updateDoc(doc(carol, 'openRooms', 'P1_alice'), { 'memberNames.carol': 'c' }));
 await deny('마지막 메시지 2001자', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: 'x'.repeat(2001) }));
 await deny('오픈채팅 마지막 메시지 시각에 문자열 (문서 채우기)', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: 'x'.repeat(1000) }));
-await allow('오픈채팅 마지막 메시지 시각', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: Timestamp.now() }));
+await allow('오픈채팅 마지막 메시지 시각', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessageAt: serverTimestamp() }));
 // 방 문서는 로그인한 누구나 읽는다 (장소 시트의 방 목록) → 메시지 본문(lastMessage)은 두지 않는다. 예전 값은 지우기만
-await deny('멤버가 방 문서에 메시지 본문 쓰기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: '제 번호 010-1234-5678', lastMessageAt: Timestamp.now() }));
+await deny('멤버가 방 문서에 메시지 본문 쓰기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: '제 번호 010-1234-5678', lastMessageAt: serverTimestamp() }));
 await deny('멤버가 방 문서에 빈 본문 쓰기', updateDoc(doc(bob, 'openRooms', 'P1_alice'), { lastMessage: '' }));
 // 예전 앱이 남긴 본문 — 관리자 REST로 규칙 우회해 시드
 const seedRoomText = () => fetch(
@@ -345,7 +345,7 @@ await allow('예전 본문이 남은 방에서 내 닉네임 바꾸기', seedRoo
 // 앱 sendOpenMessage: 메시지를 쓰고 방에는 시각만, 예전 본문은 지운다
 const sendOpen = (db, uid, text) => setDoc(doc(collection(db, 'openRooms', 'P1_alice', 'messages')), {
   senderId: uid, senderName: uid, senderPhoto: '', text, createdAt: Timestamp.now(), expiresAt: at(D),
-}).then(() => updateDoc(doc(db, 'openRooms', 'P1_alice'), { lastMessage: deleteField(), lastMessageAt: Timestamp.now() }));
+}).then(() => updateDoc(doc(db, 'openRooms', 'P1_alice'), { lastMessage: deleteField(), lastMessageAt: serverTimestamp() }));
 await allow('앱 메시지 보내기 (방에는 시각만)', sendOpen(bob, 'bob', '제 번호 010-1234-5678'));
 await allow('보낸 뒤 비회원이 방 문서를 읽어도 메시지 본문 없음', getDoc(doc(carol, 'openRooms', 'P1_alice')).then(s => {
   if (!s.exists() || 'lastMessage' in s.data()) throw new Error('본문 노출');
@@ -414,7 +414,7 @@ await seed('chats/legacy1', {
   participantPhotos: { mapValue: { fields: { bob: { stringValue: '' }, alice: { stringValue: OLD_PHOTO } } } },
   expiresAt: { timestampValue: new Date(Date.now() + 20 * H).toISOString() },
 });
-await allow('예전 사진 있는 채팅: 메시지 보내기 (사진 안 바꿈)', updateDoc(doc(alice, 'chats', 'legacy1'), { lastMessage: 'hi', lastMessageAt: Timestamp.now() }));
+await allow('예전 사진 있는 채팅: 메시지 보내기 (사진 안 바꿈)', updateDoc(doc(alice, 'chats', 'legacy1'), { lastMessage: 'hi', lastMessageAt: serverTimestamp() }));
 await allow('예전 사진 있는 채팅: 이름 공개, 사진은 앱이 비움', updateDoc(doc(alice, 'chats', 'legacy1'), {
   'participantNames.alice': 'Alice', 'participantPhotos.alice': storablePhoto(OLD_PHOTO), 'participantLinks.alice': '' }));
 await deny('예전 사진 있는 채팅: 사진을 다시 lh 아닌 주소로', updateDoc(doc(alice, 'chats', 'legacy1'), { 'participantPhotos.alice': OLD_PHOTO }));
@@ -435,7 +435,7 @@ await seed('openRooms/legacyRoom', {
   memberPhotos: { mapValue: { fields: { bob: { stringValue: '' }, alice: { stringValue: OLD_PHOTO } } } },
   lastMessage: { stringValue: '예전 본문' },
 });
-await allow('예전 사진 멤버: 메시지 보낸 뒤 방 갱신 (사진 안 바꿈)', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { lastMessage: deleteField(), lastMessageAt: Timestamp.now() }));
+await allow('예전 사진 멤버: 메시지 보낸 뒤 방 갱신 (사진 안 바꿈)', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { lastMessage: deleteField(), lastMessageAt: serverTimestamp() }));
 await deny('예전 사진 멤버: 사진을 다른 lh 아닌 주소로', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { 'memberPhotos.alice': 'https://yt4.googleusercontent.com/x' }));
 await allow('예전 사진 멤버: 나가기', updateDoc(doc(alice, 'openRooms', 'legacyRoom'), { members: arrayRemove('alice') }));
 
@@ -444,6 +444,33 @@ const EMOJI_AT_CUT = 'x'.repeat(29) + '\u{1F375}차';
 await check('글 자르기: 경계의 이모지는 통째로 뺌', true, clip(EMOJI_AT_CUT, 30) === 'x'.repeat(29) ? Promise.resolve() : Promise.reject());
 const within = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 await allow('경계에 이모지 있는 예전 태그로 체크인 (멈추지 않음)', within(checkIn(erin, 'erin', 'P2', H, { userTags: [clip(EMOJI_AT_CUT, 30)] })));
+
+// 마지막 메시지 시각은 서버 시각만
+const FAR = Timestamp.fromDate(new Date('2999-01-01'));
+await deny('채팅 마지막 메시지 시각을 먼 미래로 (목록 맨 위 고정)', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessageAt: FAR }));
+await deny('채팅 마지막 메시지 시각을 1분 뒤로', updateDoc(doc(bob, 'chats', 'cc1'), { lastMessageAt: at(60e3) }));
+await seed('openRooms/lmRoom', {
+  id: { stringValue: 'lmRoom' }, placeId: { stringValue: 'P1' }, creatorId: { stringValue: 'bob' },
+  members: { arrayValue: { values: [{ stringValue: 'bob' }, { stringValue: 'alice' }] } },
+  memberNames: { mapValue: { fields: { bob: { stringValue: 'bob' }, alice: { stringValue: 'alice' } } } },
+  memberPhotos: { mapValue: { fields: { bob: { stringValue: '' }, alice: { stringValue: '' } } } },
+});
+await deny('오픈채팅 마지막 메시지 시각을 먼 미래로 (목록 맨 위 고정)', updateDoc(doc(bob, 'openRooms', 'lmRoom'), { lastMessageAt: FAR }));
+await deny('오픈채팅 마지막 메시지 시각을 1분 뒤로', updateDoc(doc(bob, 'openRooms', 'lmRoom'), { lastMessageAt: at(60e3) }));
+await allow('오픈채팅 마지막 메시지 시각 = 서버 시각', updateDoc(doc(bob, 'openRooms', 'lmRoom'), { lastMessageAt: serverTimestamp() }));
+
+// 번개 이름·사진 항목은 참가자만
+await seed('events/bghost', {
+  creatorId: { stringValue: 'alice' }, placeId: { stringValue: 'P1' }, endAt: { timestampValue: new Date(Date.now() + 2 * H).toISOString() },
+  attendees: { arrayValue: { values: [{ stringValue: 'alice' }, { stringValue: 'bob' }] } },
+  attendeeNames: { mapValue: { fields: { alice: { stringValue: 'alice' }, bob: { stringValue: 'bob' } } } },
+  attendeePhotos: { mapValue: { fields: { alice: { stringValue: '' }, bob: { stringValue: '' } } } },
+});
+await deny('참가 안 한 사람이 번개에 자기 이름 쓰기', updateDoc(doc(carol, 'events', 'bghost'), { 'attendeeNames.carol': 'ghost' }));
+await deny('참가 안 한 사람이 번개에 자기 사진 쓰기', updateDoc(doc(carol, 'events', 'bghost'), { 'attendeePhotos.carol': '' }));
+await allow('참가자는 번개에서 자기 이름 바꾸기', updateDoc(doc(bob, 'events', 'bghost'), { 'attendeeNames.bob': 'Bob' }));
+await allow('참가자는 번개에서 나가기 (이름 항목은 그대로)', updateDoc(doc(bob, 'events', 'bghost'), { attendees: arrayRemove('bob') }));
+await deny('나간 사람이 번개에 이름 다시 쓰기', updateDoc(doc(bob, 'events', 'bghost'), { 'attendeeNames.bob': 'again' }));
 
 console.log(failed ? `\n${failed}개 실패` : '\n전부 통과');
 process.exit(failed ? 1 : 0);
